@@ -1,0 +1,2519 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Il Cosmo di Dante — Atlante 3D Interattivo</title>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0a101d;
+      --surface-container-low: #0e1626;
+      --surface-container: #111b2e;
+      --surface-container-high: #17243c;
+      --on-surface: #f2ece1;
+      --on-surface-variant: #9ba8bf;
+      --outline: #384d73;
+      --outline-variant: #21304d;
+      --primary: #dfaa5b;
+      --on-primary: #0a101d;
+      --primary-container: #2b261c;
+      --on-primary-container: #f5dcb0;
+      --tertiary: #7cc4e8;
+
+      --terra-accent: #7cc4e8;
+      --terra-tint: rgba(124, 196, 232, 0.14);
+      --inferno-accent: #e07a5f;
+      --inferno-tint: rgba(224, 122, 95, 0.15);
+      --purgatorio-accent: #52d19c;
+      --purgatorio-tint: rgba(82, 209, 156, 0.14);
+      --paradiso-accent: #dfaa5b;
+      --paradiso-tint: rgba(223, 170, 91, 0.15);
+
+      --illo-skin: #e5b895;
+      --illo-beatrice-white: #f3ede0;
+      --illo-beatrice-green: #3c8d6e;
+      --illo-beatrice-crimson: #b53b45;
+      --illo-ice: #8bd3ec;
+
+      --positive: #52d19c;
+      --focus: #dfaa5b;
+
+      --font-headline: 'EB Garamond', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-label: 'JetBrains Mono', ui-monospace, monospace;
+
+      --display-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem);
+      --headline-size: clamp(1.3rem, 1.1rem + 0.6vw, 1.65rem);
+      --subhead-size: clamp(1.05rem, 0.98rem + 0.25vw, 1.2rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      --rounded: 0.375rem;
+      --rounded-lg: 0.5rem;
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-highlight: inset 0 1px 0 rgba(242, 236, 225, 0.05);
+      --brass-glow: radial-gradient(circle at 88% 12%, rgba(223, 170, 91, 0.09), transparent 48%);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; }
+    body {
+      background-color: var(--background);
+      background-image: var(--brass-glow);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.58;
+      min-height: 100vh;
+    }
+
+    button, input, select { font-family: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+    .app-shell {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 1rem 1.5rem 3rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+    .app-shell * { min-width: 0; }
+
+    /* Header */
+    .hero-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: var(--hairline);
+    }
+    .title-block h1 {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-weight: 500;
+      font-size: var(--display-size);
+      letter-spacing: -0.015em;
+      line-height: 1.08;
+    }
+    .title-block h1 em { font-style: italic; color: var(--primary); font-weight: 400; }
+    .deck-brass {
+      margin: 0.25rem 0 0;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+    .header-lede {
+      margin: 0.35rem 0 0;
+      color: var(--on-surface-variant);
+      max-width: 65ch;
+      font-size: 0.9375rem;
+    }
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .progress-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--surface-container);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: 0.25rem 1rem;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      min-height: 44px;
+    }
+    .progress-pill strong { color: var(--on-surface); font-variant-numeric: tabular-nums; }
+
+    /* Navigation Tabs */
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.5rem;
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+    }
+    .page-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 42px;
+      padding: 0 1rem;
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .page-tab-btn:hover {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+    .page-tab-btn.active {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .page-tab-btn[data-page="inferno"].active { border-color: var(--inferno-accent); box-shadow: inset 0 0 0 1px var(--inferno-accent); color: #ffd7cc; }
+    .page-tab-btn[data-page="purgatorio"].active { border-color: var(--purgatorio-accent); box-shadow: inset 0 0 0 1px var(--purgatorio-accent); color: #c7f9e3; }
+    .page-tab-btn[data-page="paradiso"].active { border-color: var(--paradiso-accent); box-shadow: inset 0 0 0 1px var(--paradiso-accent); color: #fff2cc; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 44px;
+      padding: 0 1rem;
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      border: var(--hairline-strong);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+    }
+    .btn:hover { background: var(--surface-container-high); border-color: var(--primary); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .btn-primary:hover { background: var(--on-primary-container); border-color: var(--on-primary-container); }
+    .btn-sm { min-height: 36px; padding: 0 0.65rem; }
+    .btn[aria-pressed="true"] {
+      background: rgba(223, 170, 91, 0.16);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Main Workspace Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(350px, 0.95fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .view-panel { display: none; gap: 1rem; }
+    .view-panel.active { display: grid; }
+
+    .panel {
+      background: var(--surface-container);
+      border: var(--hairline);
+      box-shadow: var(--panel-highlight);
+      border-radius: var(--rounded-lg);
+    }
+
+    .viewport-frame {
+      position: relative;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      overflow: hidden;
+      min-height: 440px;
+      height: clamp(440px, 58vh, 580px);
+    }
+    .viewport-frame canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    .viewport-frame canvas:active { cursor: grabbing; }
+
+    .canvas-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 2rem;
+      text-align: center;
+      color: var(--on-surface-variant);
+      background: var(--background);
+    }
+    .canvas-fallback.visible { display: grid; }
+
+    .hud-top-left {
+      position: absolute;
+      top: 0.9rem;
+      left: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      pointer-events: none;
+      max-width: calc(100% - 120px);
+    }
+    .hud-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: rgba(17, 27, 46, 0.88);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: 0.25rem 0.6rem;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      width: fit-content;
+    }
+    .hud-hint {
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+      background: rgba(10, 16, 29, 0.78);
+      padding: 2px 0.5rem;
+      border-radius: var(--rounded);
+      width: fit-content;
+    }
+    .hud-legend {
+      position: absolute;
+      bottom: 0.9rem;
+      left: 0.9rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      background: rgba(17, 27, 46, 0.88);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: 0.3rem 0.65rem;
+      pointer-events: none;
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      color: var(--on-surface-variant);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    .hud-zoom {
+      position: absolute;
+      top: 0.9rem;
+      right: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .hud-zoom .btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0;
+      font-size: 1rem;
+      background: rgba(17, 27, 46, 0.88);
+    }
+
+    .hover-tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 10;
+      background: var(--surface-container-high);
+      border: 1px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: 0.3rem 0.6rem;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate(-50%, -125%);
+      transition: opacity 100ms var(--ease-out);
+    }
+    .hover-tooltip.visible { opacity: 1; }
+    .hover-tooltip span { display: block; font-size: 0.68rem; color: var(--primary); }
+
+    /* Controls Strip */
+    .controls-panel { padding: 1rem; display: grid; gap: 0.75rem; }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .control-group { display: grid; gap: 0.3rem; }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .slider-wrap { display: flex; align-items: center; gap: 0.5rem; min-height: 36px; }
+    .slider-wrap input[type="range"] { accent-color: var(--primary); width: 120px; cursor: pointer; }
+    .slider-value { font-family: var(--font-label); font-size: var(--label-size); color: var(--primary); min-width: 3ch; }
+
+    /* Index panel */
+    .index-panel { padding: 1rem; display: grid; gap: 0.9rem; }
+    .index-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .index-title { font-family: var(--font-headline); font-size: var(--subhead-size); font-weight: 500; margin: 0; }
+    .cantica-group { display: grid; gap: 0.35rem; }
+    .cantica-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .cantica-label.terra { color: var(--terra-accent); }
+    .cantica-label.inferno { color: var(--inferno-accent); }
+    .cantica-label.purgatorio { color: var(--purgatorio-accent); }
+    .cantica-label.paradiso { color: var(--paradiso-accent); }
+    .zone-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .zone-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 4px 10px;
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--surface-container-low);
+      color: var(--on-surface-variant);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      transition: background-color 120ms, border-color 120ms, color 120ms;
+    }
+    .zone-pill:hover { background: var(--surface-container-high); color: var(--on-surface); border-color: var(--outline); }
+    .zone-pill.visited::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--positive); flex-shrink: 0; }
+    .zone-pill.active { background: var(--surface-container-high); color: var(--on-surface); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+
+    /* Right Column: Shared Info Card */
+    .card-panel { padding: 1.5rem; display: grid; gap: 1rem; position: sticky; top: 1rem; }
+    .card-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.65rem;
+      border-bottom: var(--hairline);
+    }
+    .zone-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.25rem 0.6rem;
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 1px solid var(--outline);
+    }
+    .zone-badge.terra { background: var(--terra-tint); color: var(--terra-accent); border-color: rgba(124, 196, 232, 0.45); }
+    .zone-badge.inferno { background: var(--inferno-tint); color: var(--inferno-accent); border-color: rgba(224, 122, 95, 0.45); }
+    .zone-badge.purgatorio { background: var(--purgatorio-tint); color: var(--purgatorio-accent); border-color: rgba(82, 209, 156, 0.45); }
+    .zone-badge.paradiso { background: var(--paradiso-tint); color: var(--paradiso-accent); border-color: rgba(223, 170, 91, 0.45); }
+    .step-nav { display: flex; gap: 0.35rem; }
+
+    .card-heading h2 {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-weight: 500;
+      font-size: var(--headline-size);
+      line-height: 1.15;
+    }
+    .card-coords { margin: 0.25rem 0 0; font-family: var(--font-label); font-size: var(--label-size); color: var(--tertiary); }
+
+    .illustration-figure {
+      margin: 0;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      overflow: hidden;
+    }
+    .illustration-canvas-box { width: 100%; aspect-ratio: 16 / 9; display: block; background: var(--background); }
+    .illustration-canvas-box svg { width: 100%; height: 100%; display: block; }
+    .illustration-caption {
+      padding: 0.5rem 0.9rem;
+      border-top: var(--hairline);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+    }
+
+    .section-kicker {
+      margin: 0 0 0.25rem;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+    .card-prose { margin: 0; color: var(--on-surface); line-height: 1.6; }
+
+    .rule-callout {
+      padding: 0.9rem 1rem;
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+    }
+    .rule-callout.inferno { border-left-color: var(--inferno-accent); }
+    .rule-callout.purgatorio { border-left-color: var(--purgatorio-accent); }
+    .rule-callout.paradiso { border-left-color: var(--paradiso-accent); }
+    .rule-callout.terra { border-left-color: var(--terra-accent); }
+    .rule-callout p { margin: 0; font-size: 0.92rem; }
+
+    .characters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem; }
+    .char-card { background: var(--surface-container-low); border: var(--hairline); border-radius: var(--rounded); padding: 0.65rem 0.85rem; }
+    .char-name { font-family: var(--font-headline); font-size: 1.05rem; font-weight: 500; margin: 0 0 2px; }
+    .char-role { font-family: var(--font-label); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tertiary); margin: 0 0 0.3rem; }
+    .char-desc { margin: 0; font-size: 0.85rem; color: var(--on-surface-variant); line-height: 1.45; }
+
+    .verse-box {
+      padding: 0.9rem 1rem;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      display: grid;
+      gap: 0.3rem;
+    }
+    .verse-original { margin: 0; font-family: var(--font-headline); font-style: italic; font-size: 1.1rem; line-height: 1.4; color: var(--on-primary-container); }
+    .verse-paraphrase { margin: 0; font-size: 0.85rem; color: var(--on-surface-variant); }
+
+    .footer-note {
+      border-top: var(--hairline);
+      padding-top: 1rem;
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 980px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+      .card-panel { position: static; }
+      .viewport-frame { height: 400px; min-height: 360px; }
+    }
+    @media (max-width: 640px) {
+      .app-shell { padding: 0.75rem 0.75rem 2rem; }
+      .viewport-frame { height: 340px; min-height: 320px; }
+      .card-panel { padding: 1rem; }
+      .hud-legend { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero-header">
+      <div class="title-block">
+        <h1>Il <em>Cosmo</em> di Dante</h1>
+        <p class="deck-brass">Atlante Cosmologico 3D • Terra, Inferno, Purgatorio e Paradiso</p>
+        <p class="header-lede">Esplora l'universo geocentrico della Divina Commedia con quattro mappe 3D interattive separate: il Cosmo intero, la voragine dell'Inferno, la montagna del Purgatorio e i Cieli del Paradiso.</p>
+      </div>
+      <div class="header-meta">
+        <div class="progress-pill" aria-live="polite">
+          <span>Tappe esplorate</span>
+          <strong id="progress-count">1 / 33</strong>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="startJourney()">Inizia il viaggio</button>
+      </div>
+    </header>
+
+    <nav class="page-nav" aria-label="Sezioni dell'atlante 3D">
+      <button type="button" class="page-tab-btn active" data-page="cosmos" onclick="switchPage('cosmos')">
+        <span>✦</span><span>Cosmo Intero</span>
+      </button>
+      <button type="button" class="page-tab-btn" data-page="inferno" onclick="switchPage('inferno')">
+        <span>🔥</span><span>Mappa 3D Inferno</span>
+      </button>
+      <button type="button" class="page-tab-btn" data-page="purgatorio" onclick="switchPage('purgatorio')">
+        <span>⛰</span><span>Mappa 3D Purgatorio</span>
+      </button>
+      <button type="button" class="page-tab-btn" data-page="paradiso" onclick="switchPage('paradiso')">
+        <span>✧</span><span>Mappa 3D Paradiso</span>
+      </button>
+    </nav>
+
+    <main class="workspace-grid">
+      <div>
+        <!-- PAGINA 1: COSMO INTERO -->
+        <section id="page-cosmos" class="view-panel active" aria-label="Modello 3D del Cosmo di Dante">
+          <div class="viewport-frame">
+            <canvas id="cosmos-canvas"></canvas>
+            <div id="cosmos-fallback" class="canvas-fallback">
+              <div>
+                <p><strong>Vista 3D WebGL non disponibile in questo browser.</strong></p>
+                <p>Puoi comunque esplorare tutte le 33 tappe e le illustrazioni usando l'indice qui sotto.</p>
+              </div>
+            </div>
+            <div class="hud-top-left">
+              <div class="hud-badge" id="hud-focus-label">Vista: Cosmo intero (sfere concentriche)</div>
+              <div class="hud-hint">Trascina per ruotare • Scorri per zoomare • Clicca un livello</div>
+            </div>
+            <div class="hud-zoom">
+              <button type="button" class="btn" aria-label="Avvicina" onclick="zoomActiveCamera(-3.5)">+</button>
+              <button type="button" class="btn" aria-label="Allontana" onclick="zoomActiveCamera(3.5)">−</button>
+              <button type="button" class="btn" aria-label="Reimposta" onclick="setCosmosPreset('cosmos')">↺</button>
+            </div>
+            <div class="hud-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--terra-accent)"></span>Terra</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--inferno-accent)"></span>Inferno (Nord)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--purgatorio-accent)"></span>Purgatorio (Sud)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--paradiso-accent)"></span>Cieli (allineati)</span>
+            </div>
+            <div id="tooltip-cosmos" class="hover-tooltip"></div>
+          </div>
+
+          <div class="panel controls-panel">
+            <div class="controls-row">
+              <div class="control-group">
+                <span class="control-label">Inquadratura rapida</span>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-sm" id="preset-cosmos" aria-pressed="true" onclick="setCosmosPreset('cosmos')">Cosmo intero</button>
+                  <button type="button" class="btn btn-sm" id="preset-inferno" aria-pressed="false" onclick="setCosmosPreset('inferno')">Terra &amp; Inferno</button>
+                  <button type="button" class="btn btn-sm" id="preset-purgatorio" aria-pressed="false" onclick="setCosmosPreset('purgatorio')">Purgatorio</button>
+                  <button type="button" class="btn btn-sm" id="preset-paradiso" aria-pressed="false" onclick="setCosmosPreset('paradiso')">Paradiso</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <span class="control-label">Opzioni vista</span>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-sm" id="btn-cutaway" aria-pressed="true" onclick="toggleCutaway()">Sezione aperta</button>
+                  <button type="button" class="btn btn-sm" id="btn-autorotate" aria-pressed="true" onclick="toggleAutoRotate()">Rotazione orbite</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <label class="control-label" for="opacity-slider">Trasparenza sfere</label>
+                <div class="slider-wrap">
+                  <input type="range" id="opacity-slider" min="8" max="70" value="22" oninput="updateOpacityFromSlider(this.value)">
+                  <span class="slider-value" id="opacity-val">22%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel index-panel">
+            <div class="index-header">
+              <h2 class="index-title">Indice completo — Tutte le 33 tappe</h2>
+              <span class="control-label">Clicca una tappa</span>
+            </div>
+            <div id="cosmos-index-container"></div>
+          </div>
+        </section>
+
+        <!-- PAGINA 2: MAPPA 3D DEDICATA DELL'INFERNO -->
+        <section id="page-inferno" class="view-panel" aria-label="Mappa 3D dettagliata dell'Inferno">
+          <div class="viewport-frame">
+            <canvas id="inferno-canvas"></canvas>
+            <div id="inferno-fallback" class="canvas-fallback">
+              <div><p><strong>Vista 3D Inferno non disponibile.</strong> Usa l'indice qui sotto.</p></div>
+            </div>
+            <div class="hud-top-left">
+              <div class="hud-badge" style="color: var(--inferno-accent);">Mappa 3D Dettagliata: Inferno (9 Cerchi)</div>
+              <div class="hud-hint">Trascina per ruotare • Scorri per zoomare • Clicca un cerchio</div>
+            </div>
+            <div class="hud-zoom">
+              <button type="button" class="btn" aria-label="Avvicina Inferno" onclick="zoomActiveCamera(-2.5)">+</button>
+              <button type="button" class="btn" aria-label="Allontana Inferno" onclick="zoomActiveCamera(2.5)">−</button>
+              <button type="button" class="btn" aria-label="Reimposta Inferno" onclick="setInfernoPreset('overview')">↺</button>
+            </div>
+            <div class="hud-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background: #94624c"></span>Antinferno / Alto Inf.</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #d44b2c"></span>Città di Dite / Violenti</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #dfaa5b"></span>Malebolge (ponti)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #7cc4e8"></span>Cocito &amp; Lucifero</span>
+            </div>
+            <div id="tooltip-inferno" class="hover-tooltip"></div>
+          </div>
+
+          <div class="panel controls-panel">
+            <div class="controls-row">
+              <div class="control-group">
+                <span class="control-label">Inquadratura Inferno</span>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-sm" onclick="setInfernoPreset('overview')">Panoramica</button>
+                  <button type="button" class="btn btn-sm" onclick="setInfernoPreset('top')">Alto Inferno</button>
+                  <button type="button" class="btn btn-sm" onclick="setInfernoPreset('dite')">Dite &amp; Violenti</button>
+                  <button type="button" class="btn btn-sm" onclick="setInfernoPreset('cocito')">Malebolge &amp; Cocito</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <span class="control-label">Moto camera</span>
+                <button type="button" class="btn btn-sm" id="btn-inf-rotate" aria-pressed="false" onclick="toggleAutoRotate()">Rotazione auto</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel index-panel">
+            <div class="index-header">
+              <h2 class="index-title">Tappe e sotto-livelli dell'Inferno</h2>
+              <span class="control-label">18 schede dettagliate</span>
+            </div>
+            <div id="inferno-index-container"></div>
+          </div>
+        </section>
+
+        <!-- PAGINA 3: MAPPA 3D DEDICATA DEL PURGATORIO -->
+        <section id="page-purgatorio" class="view-panel" aria-label="Mappa 3D dettagliata del Purgatorio">
+          <div class="viewport-frame">
+            <canvas id="purgatorio-canvas"></canvas>
+            <div id="purgatorio-fallback" class="canvas-fallback">
+              <div><p><strong>Vista 3D Purgatorio non disponibile.</strong> Usa l'indice qui sotto.</p></div>
+            </div>
+            <div class="hud-top-left">
+              <div class="hud-badge" style="color: var(--purgatorio-accent);">Mappa 3D Dettagliata: Purgatorio (7 Cornici + Eden)</div>
+              <div class="hud-hint">Trascina per ruotare • Scorri per zoomare • Clicca una cornice</div>
+            </div>
+            <div class="hud-zoom">
+              <button type="button" class="btn" aria-label="Avvicina Purgatorio" onclick="zoomActiveCamera(-2.5)">+</button>
+              <button type="button" class="btn" aria-label="Allontana Purgatorio" onclick="zoomActiveCamera(2.5)">−</button>
+              <button type="button" class="btn" aria-label="Reimposta Purgatorio" onclick="setPurgatorioPreset('overview')">↺</button>
+            </div>
+            <div class="hud-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background: #1a4b6e"></span>Oceano Australe</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #877b68"></span>Antipurgatorio</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #459c77"></span>7 Cornici</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #52d19c"></span>Eden (Letè &amp; Eunoè)</span>
+            </div>
+            <div id="tooltip-purgatorio" class="hover-tooltip"></div>
+          </div>
+
+          <div class="panel controls-panel">
+            <div class="controls-row">
+              <div class="control-group">
+                <span class="control-label">Inquadratura Purgatorio</span>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-sm" onclick="setPurgatorioPreset('overview')">Montagna intera</button>
+                  <button type="button" class="btn btn-sm" onclick="setPurgatorioPreset('shore')">Spiaggia &amp; Barca</button>
+                  <button type="button" class="btn btn-sm" onclick="setPurgatorioPreset('terraces')">Le 7 Cornici</button>
+                  <button type="button" class="btn btn-sm" onclick="setPurgatorioPreset('eden')">Vetta Eden</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <span class="control-label">Moto camera</span>
+                <button type="button" class="btn btn-sm" id="btn-purg-rotate" aria-pressed="false" onclick="toggleAutoRotate()">Rotazione auto</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel index-panel">
+            <div class="index-header">
+              <h2 class="index-title">Tappe del Purgatorio</h2>
+              <span class="control-label">10 livelli</span>
+            </div>
+            <div id="purgatorio-index-container"></div>
+          </div>
+        </section>
+
+        <!-- PAGINA 4: MAPPA 3D DEDICATA DEL PARADISO & EMPIREO -->
+        <section id="page-paradiso" class="view-panel" aria-label="Mappa 3D dettagliata del Paradiso ed Empireo">
+          <div class="viewport-frame">
+            <canvas id="paradiso-canvas"></canvas>
+            <div id="paradiso-fallback" class="canvas-fallback">
+              <div><p><strong>Vista 3D Paradiso non disponibile.</strong> Usa l'indice qui sotto.</p></div>
+            </div>
+            <div class="hud-top-left">
+              <div class="hud-badge" style="color: var(--paradiso-accent);">Mappa 3D: Paradiso, Empireo &amp; Candida Rosa</div>
+              <div class="hud-hint">Trascina per ruotare • Scorri per zoomare • Clicca un cielo o la Rosa</div>
+            </div>
+            <div class="hud-zoom">
+              <button type="button" class="btn" aria-label="Avvicina Paradiso" onclick="zoomActiveCamera(-2.5)">+</button>
+              <button type="button" class="btn" aria-label="Allontana Paradiso" onclick="zoomActiveCamera(2.5)">−</button>
+              <button type="button" class="btn" aria-label="Reimposta Paradiso" onclick="setParadisoPreset('overview')">↺</button>
+            </div>
+            <div class="hud-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background: #d9e3f0"></span>Cieli planetari</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #7cc4e8"></span>Stelle Fisse &amp; Primo Mobile</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: #ffd97d"></span>Empireo &amp; Candida Rosa</span>
+            </div>
+            <div id="tooltip-paradiso" class="hover-tooltip"></div>
+          </div>
+
+          <div class="panel controls-panel">
+            <div class="controls-row">
+              <div class="control-group">
+                <span class="control-label">Inquadratura Paradiso</span>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-sm" onclick="setParadisoPreset('overview')">Tutti i Cieli</button>
+                  <button type="button" class="btn btn-sm" onclick="setParadisoPreset('inner')">Cieli planetari</button>
+                  <button type="button" class="btn btn-sm" onclick="setParadisoPreset('empireo')">Empireo</button>
+                  <button type="button" class="btn btn-sm" onclick="setParadisoPreset('rosa')">Candida Rosa</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <span class="control-label">Moto camera</span>
+                <button type="button" class="btn btn-sm" id="btn-para-rotate" aria-pressed="true" onclick="toggleAutoRotate()">Rotazione auto</button>
+              </div>
+              <div class="control-group">
+                <label class="control-label" for="paradiso-opacity-slider">Trasparenza sfere</label>
+                <div class="slider-wrap">
+                  <input type="range" id="paradiso-opacity-slider" min="8" max="70" value="22" oninput="updateOpacityFromSlider(this.value)">
+                  <span class="slider-value" id="paradiso-opacity-val">22%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel index-panel">
+            <div class="index-header">
+              <h2 class="index-title">Cieli del Paradiso ed Empireo</h2>
+              <span class="control-label">11 tappe</span>
+            </div>
+            <div id="paradiso-index-container"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- COLONNA DESTRA: Scheda informativa condivisa e sincronizzata -->
+      <aside class="panel card-panel" aria-live="polite" aria-label="Scheda informativa del luogo selezionato">
+        <div class="card-topbar">
+          <span id="card-badge" class="zone-badge terra">TERRA • INFERNO I</span>
+          <div class="step-nav">
+            <button type="button" class="btn btn-sm" id="btn-prev" onclick="stepZone(-1)">← Prec.</button>
+            <button type="button" class="btn btn-sm" id="btn-next" onclick="stepZone(1)">Succ. →</button>
+          </div>
+        </div>
+
+        <div class="card-heading">
+          <h2 id="card-title">La Terra al centro e la Selva Oscura</h2>
+          <p id="card-coords" class="card-coords">Centro dell'Universo</p>
+        </div>
+
+        <figure class="illustration-figure">
+          <div id="illustration-box" class="illustration-canvas-box"></div>
+          <figcaption id="illustration-caption" class="illustration-caption"></figcaption>
+        </figure>
+
+        <div>
+          <p class="section-kicker">Spiegazione semplice</p>
+          <p id="card-summary" class="card-prose"></p>
+        </div>
+
+        <div id="card-rule-box" class="rule-callout terra">
+          <p class="section-kicker" id="card-rule-title">Com'è fatto</p>
+          <p id="card-rule-text"></p>
+        </div>
+
+        <div>
+          <p class="section-kicker">Personaggi e incontri principali</p>
+          <div id="card-characters" class="characters-grid"></div>
+        </div>
+
+        <div class="verse-box">
+          <p class="section-kicker">Versi celebri dalla Commedia</p>
+          <p id="card-verse" class="verse-original"></p>
+          <p id="card-paraphrase" class="verse-paraphrase"></p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer-note">
+      <span>Fonte: Dante Alighieri, <em>Divina Commedia</em> (modello geocentrico aristotelico-tolemaico con sfere concentriche).</span>
+      <span>Progetto didattico interattivo.</span>
+    </footer>
+  </div>
+
+  <script>
+    const ZONES = [
+      {
+        id: 'terra_cosmo', cantica: 'terra', shortLabel: 'Terra & Gerusalemme',
+        badge: 'TERRA • INFERNO I', title: 'La Terra al centro, Gerusalemme e la Selva Oscura',
+        coords: "Centro esatto dell'Universo (0, 0, 0) • Emisfero Boreale",
+        cameraPreset: 'cosmos', focusPoint: [0, 0, 0], focusRadius: 26,
+        caption: "Secondo Dante la Terra è immobile al centro del cosmo: a nord (sotto Gerusalemme) si apre la voragine dell'Inferno, agli antipodi a sud sorge il Purgatorio.",
+        summary: "Nel modello geocentrico aristotelico-tolemaico seguito da Dante, la Terra è una sfera immobile al centro di nove cieli concentrici. Tutte le terre emerse si trovano nell'emisfero boreale (con Gerusalemme al centro esatto), mentre l'emisfero australe è coperto dall'oceano.",
+        ruleTitle: "L'asse cosmico del viaggio",
+        ruleText: "Un'unica linea ideale collega Gerusalemme, il centro della Terra (dove è conficcato Lucifero) e la montagna del Purgatorio agli antipodi. Dalla vetta del Purgatorio (l'Eden) parte l'ascesa verso i 9 cieli e l'Empireo.",
+        characters: [
+          { name: 'Dante Alighieri', role: 'Il pellegrino', desc: 'Si smarrisce nella Selva Oscura nel 1300, a metà del cammino della vita umana.' },
+          { name: 'Virgilio', role: 'Guida (la Ragione)', desc: 'Poeta latino inviato da Beatrice per condurre Dante attraverso Inferno e Purgatorio.' }
+        ],
+        verse: "«Nel mezzo del cammin di nostra vita / mi ritrovai per una selva oscura, / ché la diritta via era smarrita.»",
+        paraphrase: "A metà della vita umana mi ritrovai smarrito in un bosco buio, perché avevo perso la retta via."
+      },
+      {
+        id: 'inf_antinferno', cantica: 'inferno', shortLabel: 'Porta & Antinferno',
+        badge: 'INFERNO • CANTO III', title: "Porta dell'Inferno e Antinferno (Ignavi)",
+        coords: "Ingresso ipogeo • Prima dell'Acheronte",
+        cameraPreset: 'inferno', focusPoint: [0, 1.95, 0], focusRadius: 6.2,
+        caption: "Gli ignavi corrono nudi dietro a una bandiera senza simbolo, punti da mosconi e vespe.",
+        summary: "Varcata la porta eterna si trovano gli Ignavi: persone che in vita non ebbero mai il coraggio di scegliere né il bene né il male. Nemmeno l'Inferno li vuole davvero tra i dannati.",
+        ruleTitle: 'Contrappasso degli Ignavi',
+        ruleText: 'In vita non seguirono alcun ideale: ora corrono per sempre dietro a una bandiera vuota, punti da mosconi e vespe, mentre il loro sangue nutre vermi ai loro piedi.',
+        characters: [
+          { name: 'Ignavi', role: 'Senza scelta', desc: "Anime vili disprezzate sia dal cielo sia dall'inferno (\"non ragioniam di lor, ma guarda e passa\")." }
+        ],
+        verse: '«Non ragioniam di lor, ma guarda e passa.»',
+        paraphrase: 'Non parliamo di loro: guardali un attimo e proseguiamo oltre.'
+      },
+      {
+        id: 'inf_acheronte', cantica: 'inferno', shortLabel: 'Acheronte & Caronte',
+        badge: 'INFERNO • CANTO III', title: 'Il fiume Acheronte e Caronte',
+        coords: 'Confine del 1° Cerchio • Riva dei dannati',
+        cameraPreset: 'inferno', focusPoint: [0, 1.88, 0], focusRadius: 6.0,
+        caption: "Caronte rema sulla sua barca scura tra le rive affollate dell'Acheronte.",
+        summary: "Ai piedi dell'Antinferno scorre il buio fiume Acheronte. Qui si radunano le anime di tutti i veri dannati, in attesa di essere traghettate dal demonio Caronte.",
+        ruleTitle: 'Il passaggio obbligato',
+        ruleText: "Le anime spaventate si affrettano verso la barca perché la giustizia divina trasforma la loro paura in desiderio di varcare il fiume. Dante sviene per un terremoto e un lampo rosso.",
+        characters: [
+          { name: 'Caronte', role: 'Traghettatore infernale', desc: 'Vecchio demonio dai capelli bianchi e gli occhi di brace: batte col remo chiunque esiti.' }
+        ],
+        verse: "«Caron dimonio, con occhi di bragia / loro accennando, tutte le raccoglie; / batte col remo qualunque s'adagia.»",
+        paraphrase: 'Il demonio Caronte, con occhi di brace, raccoglie le anime e colpisce col remo chiunque esiti.'
+      },
+      {
+        id: 'inf_c1', cantica: 'inferno', shortLabel: '1° Limbo',
+        badge: 'INFERNO • CANTO IV', title: 'Cerchio I: Il Limbo e il Nobile Castello',
+        coords: '1° Gradino • Profondità superiore',
+        cameraPreset: 'inferno', focusPoint: [0, 1.75, 0], focusRadius: 6.0,
+        caption: 'Un castello dalle sette mura e un prato verde illuminato: Omero e i poeti antichi accolgono Virgilio e Dante.',
+        summary: 'Nel primo cerchio non ci sono torture fisiche: ci vivono i bambini non battezzati e i giusti vissuti prima di Cristo. La loro unica pena è desiderare Dio senza speranza.',
+        ruleTitle: 'Condizione del Limbo',
+        ruleText: 'Nessuna pena violenta, solo sospiri. I grandi poeti, filosofi ed eroi antichi abitano in un nobile castello illuminato dalla luce della ragione.',
+        characters: [
+          { name: 'Omero, Orazio, Ovidio, Lucano', role: 'I grandi poeti', desc: 'Accolgono Dante nella loro "bella scola" di poeti.' },
+          { name: 'Aristotele e Cesare', role: 'Saggi ed eroi', desc: "Spiriti magni dell'antichità che dimorano sul prato verde." }
+        ],
+        verse: '«Senza speme vivemo in disio.»',
+        paraphrase: 'Viviamo nel desiderio di Dio senza speranza di raggiungerlo.'
+      },
+      {
+        id: 'inf_c2_minosse', cantica: 'inferno', shortLabel: '2° Minosse',
+        badge: 'INFERNO • CANTO V', title: 'Cerchio II: Minosse, il giudice infernale',
+        coords: "Ingresso del 2° Cerchio • Tribunale dell'abisso",
+        cameraPreset: 'inferno', focusPoint: [0, 1.62, 0], focusRadius: 5.8,
+        caption: 'Minosse ringhia sulla soglia del cerchio e avvolge la coda attorno al corpo per decretare la pena.',
+        summary: "Qui inizia il vero Inferno dei peccatori. Sulla soglia sta il terribile demone Minosse: ascolta la confessione di ogni anima e avvolge la coda attorno al proprio corpo tante volte quanti sono i cerchi che il dannato dovrà scendere.",
+        ruleTitle: 'La sentenza senza appello',
+        ruleText: "Davanti a Minosse nessuna anima può mentire: la sua coda decreta istantaneamente il cerchio esatto dell'Inferno. Virgilio lo zittisce con la formula: \"Vuolsi così colà dove si puote\".",
+        characters: [
+          { name: 'Minosse', role: 'Giudice infernale', desc: 'Un tempo mitico re giusto di Creta, ora demone ringhiante che assegna le pene eterne.' }
+        ],
+        verse: '«Stavvi Minòs orribilmente, e ringhia: / esamina le colpe ne l’intrata; / giudica e manda secondo ch’avvinghia.»',
+        paraphrase: 'Minosse sta lì spaventoso e ringhia: esamina i peccati all’ingresso, giudica e assegna il cerchio avvolgendo la coda.'
+      },
+      {
+        id: 'inf_c2', cantica: 'inferno', shortLabel: '2° Lussuriosi',
+        badge: 'INFERNO • CANTO V', title: 'Cerchio II: I Lussuriosi (Paolo e Francesca)',
+        coords: '2° Gradino • Incontinenza',
+        cameraPreset: 'inferno', focusPoint: [0, 1.55, 0], focusRadius: 5.8,
+        caption: 'Nella bufera infernale che non si ferma mai volano abbracciati Paolo e Francesca.',
+        summary: 'Oltre Minosse soffia una bufera buia e furiosa che trascina senza sosta le anime di chi in vita si lasciò dominare dalla passione d’amore senza il freno della ragione.',
+        ruleTitle: 'Contrappasso dei Lussuriosi',
+        ruleText: 'Come in vita furono travolti dalla tempesta della passione, ora sono trascinati per sempre da un vento infernale.',
+        characters: [
+          { name: 'Paolo e Francesca', role: 'Amanti celebri', desc: 'Due cognati innamorati leggendo il romanzo di Lancillotto e uccisi dal marito di lei.' }
+        ],
+        verse: "«Amor, ch'a nullo amato amar perdona, / mi prese del costui piacer sì forte, / che, come vedi, ancor non m'abbandona.»",
+        paraphrase: "L'amore mi legò a lui così fortemente che ancora adesso non mi abbandona."
+      },
+      {
+        id: 'inf_c3', cantica: 'inferno', shortLabel: '3° Golosi',
+        badge: 'INFERNO • CANTO VI', title: 'Cerchio III: I Golosi e Cerbero',
+        coords: '3° Gradino • Incontinenza',
+        cameraPreset: 'inferno', focusPoint: [0, 1.35, 0], focusRadius: 5.6,
+        caption: 'Sotto una pioggia gelida, il mostro a tre teste Cerbero ringhia sui golosi distesi nel fango; Ciacco alza il capo.',
+        summary: "Una pioggia fredda di grandine e neve sporca trasforma il terreno in fango maleodorante. Qui soffrono i golosi, che in vita pensarono solo a mangiare e bere senza misura.",
+        ruleTitle: 'Contrappasso dei Golosi',
+        ruleText: 'Giacciono nel fango come bestie, assordati e graffiati dal cane a tre teste Cerbero.',
+        characters: [
+          { name: 'Cerbero', role: 'Mostro a tre teste', desc: 'Cane gigantesco con tre gole affamate e occhi rossi; Virgilio lo placa col fango.' },
+          { name: 'Ciacco', role: 'Fiorentino', desc: "Predice a Dante le future lotte politiche e l'esilio da Firenze." }
+        ],
+        verse: '«Cerbero, fiera crudele e diversa, / con tre gole caninamente latra / sovra la gente che quivi è sommersa.»',
+        paraphrase: 'Cerbero abbaia con tre gole sopra i dannati immersi nel fango.'
+      },
+      {
+        id: 'inf_c4', cantica: 'inferno', shortLabel: '4° Avari e Prodighi',
+        badge: 'INFERNO • CANTO VII', title: 'Cerchio IV: Avari e Prodighi',
+        coords: '4° Gradino • Incontinenza',
+        cameraPreset: 'inferno', focusPoint: [0, 1.15, 0], focusRadius: 5.4,
+        caption: 'Due schiere contrapposte spingono enormi massi col petto fino a scontrarsi.',
+        summary: 'All’ingresso sta Pluto, demone della ricchezza. Due grandi gruppi di anime: gli avari (che accumularono) e i prodighi (che sprecarono).',
+        ruleTitle: 'Contrappasso di Avari e Prodighi',
+        ruleText: 'Spingono col petto pesantissimi macigni in direzioni opposte, si scontrano e si insultano in un giro infinito.',
+        characters: [
+          { name: 'Pluto', role: 'Custode del cerchio', desc: 'Mostro legato alla ricchezza, subito zittito da Virgilio.' },
+          { name: 'Avari e Prodighi', role: 'Schiere nemiche', desc: 'Irriconoscibili per quanto il peccato li ha sfigurati.' }
+        ],
+        verse: '«Perché tieni?» e «Perché burli?»',
+        paraphrase: '«Perché trattieni tutto?» urlano i prodighi; «Perché sprechi tutto?» rispondono gli avari.'
+      },
+      {
+        id: 'inf_c5', cantica: 'inferno', shortLabel: '5° Palude Stigia',
+        badge: 'INFERNO • CANTO VII-VIII', title: 'Cerchio V: Iracondi, Accidiosi e Palude Stigia',
+        coords: "5° Gradino • Fine dell'Alto Inferno",
+        cameraPreset: 'inferno', focusPoint: [0, 0.95, 0], focusRadius: 5.2,
+        caption: 'Sulla barca di Flegias nello Stige, Filippo Argenti emerge rabbioso mentre rosseggiano le mura di Dite.',
+        summary: "Nelle acque fangose dello Stige sono puniti gli iracondi (in superficie) e gli accidiosi (sommersi). Sullo sfondo sorgono le mura infuocate della Città di Dite.",
+        ruleTitle: 'Contrappasso di Iracondi e Accidiosi',
+        ruleText: 'Gli iracondi si percuotono nel fango; gli accidiosi sospirano sott’acqua facendo ribollire la palude.',
+        characters: [
+          { name: 'Flegias', role: 'Demone nocchiero', desc: 'Traghetta Dante e Virgilio fino alle porte di Dite.' },
+          { name: 'Filippo Argenti', role: 'Cavaliere iracondo', desc: 'Cerca di rovesciare la barca ma viene respinto nel fango.' }
+        ],
+        verse: '«Lo buon maestro disse: "Omai, figliuolo, / s\'appressa la città c\'ha nome Dite, / coi gravi cittadin, col grande stuolo."»',
+        paraphrase: 'Virgilio disse: ormai si avvicina la città chiamata Dite, piena di peccatori gravi.'
+      },
+      {
+        id: 'inf_dite', cantica: 'inferno', shortLabel: 'Città di Dite',
+        badge: 'INFERNO • CANTI VIII-IX', title: 'La Città di Dite: mura di fuoco e Messo Celeste',
+        coords: 'Confine tra Alto e Basso Inferno',
+        cameraPreset: 'inferno', focusPoint: [0, 0.86, 0], focusRadius: 5.1,
+        caption: 'Le alte mura rosso fuoco della Città di Dite sbarrano la via a Dante e Virgilio finché giunge il Messo Celeste.',
+        summary: "Al confine del Basso Inferno si innalzano le mura di ferro arroventate di Dite, presidiate da più di mille diavoli e dalle tre Furie (Erinni) che minacciano con Medusa. Solo l'arrivo di un Messo Celeste apre la porta con una verghetta.",
+        ruleTitle: 'Il confine del male più grave',
+        ruleText: "Fuori da Dite sono puniti i peccati di incontinenza (debolezza); dentro Dite iniziano i peccati più gravi: eresia, violenza, frode e tradimento.",
+        characters: [
+          { name: 'Il Messo Celeste', role: 'Inviato divino', desc: 'Cammina a piedi asciutti sulla palude Stigia e apre la porta di Dite con un tocco.' },
+          { name: 'Le Furie e Medusa', role: 'Guardiane delle mura', desc: 'Minacciano di trasformare Dante in pietra se volgesse lo sguardo verso di loro.' }
+        ],
+        verse: '«Venne a la porta e con una verghetta / l’aperse, che non v’ebbe alcun ritegno.»',
+        paraphrase: 'Arrivò alla porta e la aprì semplicemente con una bacchetta, senza trovare alcuna resistenza.'
+      },
+      {
+        id: 'inf_c6', cantica: 'inferno', shortLabel: '6° Eretici',
+        badge: 'INFERNO • CANTO X', title: 'Cerchio VI: Gli Eretici e Farinata',
+        coords: '6° Gradino • Dentro la Città di Dite',
+        cameraPreset: 'inferno', focusPoint: [0, 0.78, 0], focusRadius: 5.0,
+        caption: 'Dentro Dite, tombe scoperchiate bruciano tra le fiamme; Farinata degli Uberti si erge fiero.',
+        summary: "Un immenso cimitero infuocato per eretici ed epicurei, che negarono l'immortalità dell'anima.",
+        ruleTitle: 'Contrappasso degli Eretici',
+        ruleText: "Chi sostenne che l'anima muore nel sepolcro insieme al corpo giace per sempre in tombe roventi.",
+        characters: [
+          { name: 'Farinata degli Uberti', role: 'Capo ghibellino', desc: 'Salvò Firenze dalla distruzione dopo la battaglia di Montaperti.' },
+          { name: "Cavalcante de' Cavalcanti", role: 'Padre angosciato', desc: 'Chiede notizie del figlio Guido, amico di Dante.' }
+        ],
+        verse: "«Ed el s'ergea col petto e con la fronte / com'avesse l'inferno a gran dispitto.»",
+        paraphrase: "Si drizzava col petto e la fronte alta come se disprezzasse persino l'Inferno."
+      },
+      {
+        id: 'inf_c7_1', cantica: 'inferno', shortLabel: '7°1 Violenti prossimo',
+        badge: 'INFERNO • CANTO XII', title: 'Cerchio VII, 1° girone: Violenti contro il prossimo',
+        coords: '7° Cerchio • Fiume di sangue bollente Flegetonte',
+        cameraPreset: 'inferno', focusPoint: [0, 0.64, 0], focusRadius: 4.85,
+        caption: 'I Centauri armati d’arco sorvegliano il Flegetonte rosso sangue dove sono immersi tiranni e omicidi.',
+        summary: 'Nel primo girone del 7° cerchio scorre il Flegetonte, un fiume di sangue bollente sorvegliato dai Centauri. Qui sono immersi tiranni, omicidi e predoni, più o meno in profondità a seconda della gravità del delitto.',
+        ruleTitle: 'Contrappasso dei violenti contro il prossimo',
+        ruleText: 'Chi in vita sparse sangue e ricchezza altrui ora bolle per sempre nel sangue incandescente, colpito dalle frecce dei Centauri se prova a emergere.',
+        characters: [
+          { name: 'Chirone e Nesso', role: 'Centauri', desc: 'Metà uomini e metà cavalli: Chirone guida il gruppo, Nesso traghetta Dante in groppa.' }
+        ],
+        verse: '«Or ci movemmo con la scorta fida / lungo la proda del bollor vermiglio.»',
+        paraphrase: 'Ci incamminammo con la nostra guida sicura lungo la riva del fiume di sangue bollente.'
+      },
+      {
+        id: 'inf_c7_2', cantica: 'inferno', shortLabel: '7°2 Selva Suicidi',
+        badge: 'INFERNO • CANTO XIII', title: 'Cerchio VII, 2° girone: Violenti contro se stessi',
+        coords: '7° Cerchio • Selva dei suicidi e scialacquatori',
+        cameraPreset: 'inferno', focusPoint: [0, 0.56, 0], focusRadius: 4.8,
+        caption: 'Nella selva grigia senza foglie, Pier della Vigna sanguina da un ramo spezzato mentre le Arpie si posano sui rami.',
+        summary: 'Un bosco scuro, nodoso e senza foglie ospita i suicidi (trasformati in alberi) e gli scialacquatori (inseguiti e sbranati da cagne nere).',
+        ruleTitle: 'Contrappasso dei suicidi',
+        ruleText: 'Chi rifiutò violentemente il proprio corpo umano non lo riavrà più: è imprigionato in un albero contorto le cui foglie sono straziate dalle Arpie.',
+        characters: [
+          { name: 'Pier della Vigna', role: 'Consigliere imperiale', desc: 'Fedelissimo di Federico II, si tolse la vita per un’ingiusta accusa di tradimento.' },
+          { name: 'Le Arpie', role: 'Mostri alati', desc: 'Uccelli con volto di donna che fanno il nido e strappano i rami degli alberi.' }
+        ],
+        verse: '«Uomini fummo, e or siam fatti sterpi.»',
+        paraphrase: 'Un tempo fummo esseri umani, ora siamo diventati alberi secchi e nodosi.'
+      },
+      {
+        id: 'inf_c7_3', cantica: 'inferno', shortLabel: '7°3 Sabbione fuoco',
+        badge: 'INFERNO • CANTI XIV-XVII', title: 'Cerchio VII, 3° girone: Violenti contro Dio, natura e arte',
+        coords: '7° Cerchio • Deserto di sabbia infuocata',
+        cameraPreset: 'inferno', focusPoint: [0, 0.48, 0], focusRadius: 4.75,
+        caption: 'Sotto una pioggia lenta di larghe falde di fuoco giace Capaneo e cammina Brunetto Latini.',
+        summary: 'Un deserto sterile di sabbia ardente battuto da una pioggia continua di fiocchi di fuoco: vi soffrono bestemmiatori (supini), sodomiti (in corsa continua) e usurai (seduti).',
+        ruleTitle: 'Contrappasso del Sabbione',
+        ruleText: 'Come in vita sfidarono la natura e la grazia di Dio, così subiscono una pioggia di fuoco contraria alla pioggia naturale che rinfresca e nutre la terra.',
+        characters: [
+          { name: 'Capaneo', role: 'Re superbo', desc: 'Bestemmiatore fulminato da Giove: sfida ancora Dio restando supino senza cedere.' },
+          { name: 'Brunetto Latini', role: 'Maestro di Dante', desc: 'Riconosce Dante con affetto e gli predice la gloria poetica nonostante l’esilio.' }
+        ],
+        verse: '«Sovra tutto ’l sabbion, d’un cader lento, / piovean di foco dilatate falde.»',
+        paraphrase: 'Su tutta la distesa di sabbia cadevano lentamente larghe falde di fuoco.'
+      },
+      {
+        id: 'inf_c8', cantica: 'inferno', shortLabel: '8° Malebolge',
+        badge: 'INFERNO • CANTI XVIII-XXX', title: 'Cerchio VIII: Malebolge (I Fraudolenti)',
+        coords: '8° Gradino • 10 fossati concentrici di pietra',
+        cameraPreset: 'inferno', focusPoint: [0, 0.36, 0], focusRadius: 4.6,
+        caption: 'Dieci fossati di pietra uniti da ponticelli ad arco; Gerione plana e una fiamma doppia avvolge Ulisse.',
+        summary: 'Dieci grandi fossati circolari (bolge) scavati nella roccia scura e attraversati da ponti, dove soffrono truffatori, ladri, ipocriti e consiglieri di inganni.',
+        ruleTitle: 'Contrappasso in Malebolge',
+        ruleText: 'Ogni fossa ha una pena su misura: adulatori nello sterco, simoniaci capovolti, indovini con la testa girata, consiglieri fraudolenti in lingue di fuoco.',
+        characters: [
+          { name: 'Gerione', role: 'Mostro della frode', desc: "Faccia d'uomo onesto, corpo di serpente e coda di scorpione." },
+          { name: 'Ulisse', role: 'Eroe curioso', desc: "Narra l'ultimo viaggio oltre le Colonne d'Ercole per cercare conoscenza." }
+        ],
+        verse: '«Fatti non foste a viver come bruti, / ma per seguir virtute e canoscenza.»',
+        paraphrase: 'Non siete nati per vivere come bestie, ma per seguire virtù e conoscenza.'
+      },
+      {
+        id: 'inf_c9_caina', cantica: 'inferno', shortLabel: '9°1 Caina',
+        badge: 'INFERNO • CANTO XXXII', title: 'Cerchio IX — Caina (Traditori dei parenti)',
+        coords: 'Cocito • 1ª fascia esterna di ghiaccio',
+        cameraPreset: 'inferno', focusPoint: [0, 0.16, 0], focusRadius: 4.4,
+        caption: 'Nella fascia esterna del lago ghiacciato di Cocito i traditori dei parenti battono i denti come cicogne.',
+        summary: 'Il nono cerchio è il lago ghiacciato di Cocito, diviso in 4 fasce concentriche. La prima si chiama Caina (da Caino, uccisore del fratello Abele) ed è riservata a chi tradì i propri familiari.',
+        ruleTitle: 'Contrappasso della Caina',
+        ruleText: 'Sono immersi nel ghiaccio fino al collo con la faccia rivolta in basso, mentre il freddo fa sbattere i loro denti con il suono del becco di una cicogna.',
+        characters: [
+          { name: 'Fratelli Alberti', role: 'Conti di Mangona', desc: 'Si uccisero a vicenda per l’eredità e ora sono congelati testa contro testa.' }
+        ],
+        verse: '«Mettendo i denti in nota di cicogna.»',
+        paraphrase: 'Battevano i denti per il freddo con lo stesso rumore del becco delle cicogne.'
+      },
+      {
+        id: 'inf_c9_antenora', cantica: 'inferno', shortLabel: '9°2 Antenora',
+        badge: 'INFERNO • CANTI XXXII-XXXIII', title: 'Cerchio IX — Antenora (Traditori della patria)',
+        coords: 'Cocito • 2ª fascia di ghiaccio',
+        cameraPreset: 'inferno', focusPoint: [0, 0.12, 0], focusRadius: 4.35,
+        caption: 'Nel ghiaccio azzurro dell’Antenora, il Conte Ugolino morde il capo dell’arcivescovo Ruggieri.',
+        summary: 'La seconda fascia prende nome dal troiano Antenore. Qui sono puniti i traditori politici della patria e del proprio partito.',
+        ruleTitle: 'Contrappasso dell’Antenora',
+        ruleText: 'Immersi nel ghiaccio fino al collo ma con il volto dritto, senza la possibilità di nascondere la propria vergogna.',
+        characters: [
+          { name: 'Conte Ugolino', role: 'Traditore e vittima', desc: 'Rode eternamente il cranio dell’arcivescovo Ruggieri, che lo fece morire di fame nella torre con i figli.' },
+          { name: 'Bocca degli Abati', role: 'Traditore guelfo', desc: 'Cerca invano di nascondere il proprio nome a Dante.' }
+        ],
+        verse: '«La bocca sollevò dal fiero pasto / quel peccator...»',
+        paraphrase: 'Quel peccatore alzò la bocca dal suo terribile pasto per raccontare la propria tragedia.'
+      },
+      {
+        id: 'inf_c9_tolomea', cantica: 'inferno', shortLabel: '9°3 Tolomea',
+        badge: 'INFERNO • CANTO XXXIII', title: 'Cerchio IX — Tolomea (Traditori degli ospiti)',
+        coords: 'Cocito • 3ª fascia di ghiaccio',
+        cameraPreset: 'inferno', focusPoint: [0, 0.08, 0], focusRadius: 4.32,
+        caption: 'Nella Tolomea i traditori degli ospiti giacciono supini con le lacrime congelate sugli occhi.',
+        summary: 'La terza fascia di Cocito prende nome da Tolomeo. Qui sono puniti coloro che tradirono gli ospiti che avevano accolto a mensa.',
+        ruleTitle: 'Contrappasso della Tolomea',
+        ruleText: 'Sono immersi supini: le loro lacrime gelano istantaneamente negli occhi formando una visiera di cristallo che impedisce di piangere ancora.',
+        characters: [
+          { name: 'Frate Alberigo', role: 'Nobile faentino', desc: 'Rivela che la sua anima è già all’Inferno mentre un demonio governa ancora il suo corpo sulla Terra.' }
+        ],
+        verse: '«Lo pianto stesso lì pianger non lascia.»',
+        paraphrase: 'Le stesse lacrime ghiacciate impediscono alle anime di piangere ancora.'
+      },
+      {
+        id: 'inf_c9', cantica: 'inferno', shortLabel: '9°4 Giudecca & Lucifero',
+        badge: 'INFERNO • CANTO XXXIV', title: 'Cerchio IX — Giudecca e Lucifero',
+        coords: 'Centro esatto della Terra (0, 0, 0) • Punto più lontano da Dio',
+        cameraPreset: 'inferno', focusPoint: [0, 0.05, 0], focusRadius: 4.3,
+        caption: 'Nella Giudecca trasparente i traditori dei benefattori sono interamente nel ghiaccio; al centro Lucifero sbatte sei ali gelide.',
+        summary: "Sul fondo assoluto di Cocito c'è la Giudecca (da Giuda Iscariota): i traditori dei benefattori sono completamente sommersi nel ghiaccio come pagliuzze nel vetro. Al centro è conficcato Lucifero, mostro a tre facce e sei ali.",
+        ruleTitle: 'Contrappasso dei Traditori dei benefattori',
+        ruleText: 'Completamente immobilizzati nel ghiaccio eterno. Lucifero maciulla Giuda, Bruto e Cassio nelle sue tre bocche; Dante e Virgilio si aggrappano al suo pelo per risalire verso il Purgatorio.',
+        characters: [
+          { name: 'Lucifero', role: "Re dell'Inferno", desc: 'Angelo caduto a tre facce (rossa, gialla, nera) con sei ali di pipistrello che generano il vento gelido.' },
+          { name: 'Giuda, Bruto e Cassio', role: 'I tre peggiori traditori', desc: 'Giuda tradì Cristo; Bruto e Cassio tradirono Giulio Cesare.' }
+        ],
+        verse: '«E quindi uscimmo a riveder le stelle.»',
+        paraphrase: "Risalendo lo stretto passaggio roccioso uscimmo finalmente a rivedere le stelle."
+      },
+      {
+        id: 'purg_overview', cantica: 'purgatorio', shortLabel: 'Panoramica Purgatorio',
+        badge: 'PURGATORIO • CANTO I', title: 'La montagna del Purgatorio (Emisfero Australe)',
+        coords: "Antipodi di Gerusalemme • Isola nell'Oceano Australe",
+        cameraPreset: 'purgatorio', focusPoint: [0, -3.5, 0], focusRadius: 8.5,
+        caption: "L'isola-montagna a gradoni si alza dall'oceano sotto quattro stelle luminose mentre arriva la barca guidata dall'angelo.",
+        summary: "Nell'emisfero australe sorge un'altissima montagna a gradoni nata dalla terra fuggita davanti a Lucifero. Qui le anime affrontano prove per purificarsi prima di salire in Paradiso.",
+        ruleTitle: 'Come funziona la purificazione',
+        ruleText: 'Le anime accettano con gioia la fatica perché ogni passo le avvicina a Dio. Sulla fronte di Dante vengono incise sette "P" che svaniscono una cornice dopo l’altra.',
+        characters: [
+          { name: 'Le Anime del Purgatorio', role: 'Penitenti speranzosi', desc: 'Cantano salmi e si aiutano lungo la salita.' }
+        ],
+        verse: "«E canterò di quel secondo regno / dove l'umano spirito si purga / e di salire al ciel diventa degno.»",
+        paraphrase: "Canterò del secondo regno dove l'anima si purifica e diventa degna del cielo."
+      },
+      {
+        id: 'purg_anti', cantica: 'purgatorio', shortLabel: 'Antipurgatorio',
+        badge: 'PURGATORIO • CANTI I-VIII', title: 'Spiaggia e Antipurgatorio',
+        coords: 'Base della montagna • Costa e pendii ripidi',
+        cameraPreset: 'purgatorio', focusPoint: [0, -2.7, 0], focusRadius: 6.5,
+        caption: "Catone illumina il volto con le quattro stelle; sulla riva l'angelo pilota la barca con le ali bianche.",
+        summary: "Sulla spiaggia Dante incontra il custode Catone e assiste all'arrivo della barca guidata da un angelo. Chi si è pentito tardi deve attendere sulle pendici prima di salire.",
+        ruleTitle: "L'attesa dei pentiti tardivi",
+        ruleText: 'Scomunicati, pigri, morti violentemente e principi distratti attendono nella valle fiorita prima di varcare la porta del Purgatorio.',
+        characters: [
+          { name: "Catone l'Uticense", role: 'Custode del Purgatorio', desc: 'Vecchio dalla barba bianca che amò la libertà sopra ogni cosa.' },
+          { name: 'Casella e Manfredi', role: 'Musicista e re', desc: 'Casella incanta col canto; Manfredi racconta il perdono di Dio.' }
+        ],
+        verse: '«Vuolsi così colà dove si puote / ciò che si vuole, e più non dimandare.»',
+        paraphrase: 'Questo viaggio è voluto in Cielo, dove tutto è possibile.'
+      },
+      {
+        id: 'purg_c1', cantica: 'purgatorio', shortLabel: '1ª Superbi',
+        badge: 'PURGATORIO • CANTI X-XII', title: 'Cornice I: I Superbi',
+        coords: '1° Terrazzo • Gradino inferiore',
+        cameraPreset: 'purgatorio', focusPoint: [0, -3.15, 0], focusRadius: 5.8,
+        caption: 'Lungo la parete di marmo scolpita con bassorilievi di umiltà, i superbi camminano piegati sotto pesanti massi.',
+        summary: 'Sulla parete di marmo bianco sono scolpiti esempi di umiltà e sul pavimento esempi di superbia punita.',
+        ruleTitle: 'Purificazione dei Superbi',
+        ruleText: 'Chi camminò a testa alta ora porta sulla schiena un macigno che lo costringe a guardare verso terra.',
+        characters: [
+          { name: 'Omberto Aldobrandeschi', role: 'Nobile pentito', desc: 'Riconosce la rovina causata dalla superbia familiare.' },
+          { name: 'Oderisi da Gubbio', role: 'Miniatore', desc: 'Spiega che la fama artistica passa come il vento.' }
+        ],
+        verse: "«Non è il mondan romore altro ch'un fiato / di vento, ch'or vien quinci e or vien quindi.»",
+        paraphrase: 'La fama sulla Terra è solo un soffio di vento che cambia direzione.'
+      },
+      {
+        id: 'purg_c2', cantica: 'purgatorio', shortLabel: '2ª Invidiosi',
+        badge: 'PURGATORIO • CANTI XIII-XV', title: 'Cornice II: Gli Invidiosi',
+        coords: '2° Terrazzo • Pietra livida',
+        cameraPreset: 'purgatorio', focusPoint: [0, -3.4, 0], focusRadius: 5.7,
+        caption: 'Contro una parete grigia, gli invidiosi vestiti di panno ruvido si sostengono con le palpebre cucite.',
+        summary: 'Cornice di roccia grigio-livida dove risuonano voci che gridano esempi di generosità e di invidia punita.',
+        ruleTitle: 'Purificazione degli Invidiosi',
+        ruleText: 'Poiché guardarono con astio il bene altrui, ora hanno gli occhi cuciti con un filo di ferro.',
+        characters: [
+          { name: 'Sapia Salvani', role: 'Nobile senese', desc: 'Si pentì grazie alle preghiere di un umile venditore di pettini.' },
+          { name: 'Guido del Duca', role: 'Gentiluomo', desc: 'Compiange la perdita della cortesia nelle città italiane.' }
+        ],
+        verse: "«Fu il sangue mio d'invidia sì riarso, / che se veduto avesse uom farsi lieto, / visto m'avresti di livore sparso.»",
+        paraphrase: "Ero così bruciata dall'invidia da diventare livida vedendo gli altri felici."
+      },
+      {
+        id: 'purg_c3', cantica: 'purgatorio', shortLabel: '3ª Iracondi',
+        badge: 'PURGATORIO • CANTI XV-XVII', title: 'Cornice III: Gli Iracondi',
+        coords: '3° Terrazzo • Fumo denso e acre',
+        cameraPreset: 'purgatorio', focusPoint: [0, -3.65, 0], focusRadius: 5.6,
+        caption: 'Avvolti da un fumo denso che brucia gli occhi, Dante e Virgilio ascoltano Marco Lombardo.',
+        summary: 'Un fumo nero avvolge tutta la cornice rendendo impossibile vedere. Dante avanza appoggiandosi a Virgilio.',
+        ruleTitle: 'Purificazione degli Iracondi',
+        ruleText: "L'ira acceca la mente come il fumo acceca gli occhi: le anime camminano nel fumo cantando inni di pace.",
+        characters: [
+          { name: 'Marco Lombardo', role: 'Saggio', desc: "Spiega che le stelle non comandano l'uomo: esiste il libero arbitrio." }
+        ],
+        verse: '«Lume v\'è dato a bene e a malizia, / e libero voler.»',
+        paraphrase: 'Avete la ragione per distinguere bene e male e la libertà di scegliere.'
+      },
+      {
+        id: 'purg_c4', cantica: 'purgatorio', shortLabel: '4ª Accidiosi',
+        badge: 'PURGATORIO • CANTI XVII-XIX', title: 'Cornice IV: Gli Accidiosi',
+        coords: '4° Terrazzo • Zona centrale',
+        cameraPreset: 'purgatorio', focusPoint: [0, -3.88, 0], focusRadius: 5.5,
+        caption: 'Sotto la luna, una folla di penitenti corre velocissima lungo la cornice.',
+        summary: "Nel Purgatorio non si può salire di notte. Virgilio spiega come le cornici siano ordinate secondo l'amore.",
+        ruleTitle: 'Purificazione degli Accidiosi',
+        ruleText: 'Amarono il bene con pigrizia: ora corrono senza fermarsi giorno e notte.',
+        characters: [
+          { name: 'Abate di San Zeno', role: 'Abate di Verona', desc: 'Corre così veloce da pronunciare solo poche parole.' }
+        ],
+        verse: "«Ratto, ratto, che 'l tempo non si perda / per poco amor!»",
+        paraphrase: 'Presto, non perdiamo tempo prezioso per scarso amore verso il bene!'
+      },
+      {
+        id: 'purg_c5', cantica: 'purgatorio', shortLabel: '5ª Avari e Prodighi',
+        badge: 'PURGATORIO • CANTI XIX-XXII', title: 'Cornice V: Avari, Prodighi e Stazio',
+        coords: '5° Terrazzo • Terremoto di liberazione',
+        cameraPreset: 'purgatorio', focusPoint: [0, -4.1, 0], focusRadius: 5.4,
+        caption: 'Le anime giacciono bocconi sulla pietra; sopraggiunge felice il poeta Stazio appena liberato.',
+        summary: "Improvvisamente la montagna trema e tutti cantano «Gloria!»: un'anima ha completato la purificazione.",
+        ruleTitle: 'Purificazione di Avari e Prodighi',
+        ruleText: 'Tennero gli occhi fissi solo sui beni materiali: ora restano legati con il viso rivolto a terra.',
+        characters: [
+          { name: 'Papa Adriano V', role: 'Pontefice pentito', desc: 'Capì solo da papa che il potere non dà la vera pace.' },
+          { name: 'Stazio', role: 'Poeta latino', desc: 'Diventò poeta e cristiano leggendo Virgilio.' }
+        ],
+        verse: '«Per te poeta fui, per te cristiano.»',
+        paraphrase: 'Grazie a te, Virgilio, sono diventato poeta e poi cristiano.'
+      },
+      {
+        id: 'purg_c6', cantica: 'purgatorio', shortLabel: '6ª Golosi',
+        badge: 'PURGATORIO • CANTI XXII-XXIV', title: 'Cornice VI: I Golosi e Forese Donati',
+        coords: '6° Terrazzo • Alberi profumati',
+        cameraPreset: 'purgatorio', focusPoint: [0, -4.32, 0], focusRadius: 5.3,
+        caption: "Attorno a un albero carico di frutti bagnato da acqua limpida, anime magrissime alzano lo sguardo; Forese abbraccia Dante.",
+        summary: 'Alberi carichi di frutti profumati e acqua limpida che però non si possono toccare insegnano a dominare la fame.',
+        ruleTitle: 'Purificazione dei Golosi',
+        ruleText: 'Il digiuno trasforma il desiderio fisico in gioia spirituale.',
+        characters: [
+          { name: 'Forese Donati', role: 'Amico di Dante', desc: 'Racconta che le preghiere della moglie gli hanno accorciato la pena.' },
+          { name: 'Bonagiunta Orbicciani', role: 'Poeta lucchese', desc: 'Riconosce in Dante il maestro del Dolce Stil Novo.' }
+        ],
+        verse: "«I' mi son un che, quando / Amor mi spira, noto.»",
+        paraphrase: 'Io ascolto ciò che l’amore ispira nel cuore e lo metto in poesia.'
+      },
+      {
+        id: 'purg_c7', cantica: 'purgatorio', shortLabel: '7ª Lussuriosi',
+        badge: 'PURGATORIO • CANTI XXV-XXVII', title: 'Cornice VII: I Lussuriosi e il Muro di Fuoco',
+        coords: "7° Terrazzo • Ultima prova prima dell'Eden",
+        cameraPreset: 'purgatorio', focusPoint: [0, -4.55, 0], focusRadius: 5.2,
+        caption: "Una muraglia di fiamme rugge lungo il sentiero; l'angelo invita Dante ad attraversarla.",
+        summary: "Per raggiungere la vetta dove lo attende Beatrice, anche Dante deve attraversare il muro di fuoco purificatore.",
+        ruleTitle: 'Purificazione dei Lussuriosi',
+        ruleText: "Le fiamme bruciano gli ultimi desideri egoistici. Superato il fuoco, Virgilio incorona Dante padrone della propria volontà.",
+        characters: [
+          { name: 'Guido Guinizzelli', role: 'Poeta bolognese', desc: 'Maestro ispiratore della poesia d’amore di Dante.' },
+          { name: 'Virgilio', role: 'Maestro commosso', desc: 'Conclude la sua missione e saluta Dante.' }
+        ],
+        verse: '«Libero, dritto e sano è tuo arbitrio.»',
+        paraphrase: 'La tua volontà ormai è libera, giusta e sana: sei guida di te stesso.'
+      },
+      {
+        id: 'purg_eden', cantica: 'purgatorio', shortLabel: 'Eden (Vetta)',
+        badge: 'PURGATORIO • CANTI XXVIII-XXXIII', title: 'Paradiso Terrestre (Eden) e arrivo di Beatrice',
+        coords: 'Sommità del Purgatorio • Punto più alto sulla Terra',
+        cameraPreset: 'purgatorio', focusPoint: [0, -4.85, 0], focusRadius: 5.0,
+        caption: 'In un bosco luminoso attraversato dal Letè, Matelda raccoglie fiori mentre Beatrice appare tra petali di rosa.',
+        summary: "In cima sorge la foresta meravigliosa dell'Eden. Virgilio scompare e arriva Beatrice, che guiderà Dante nel volo verso le stelle.",
+        ruleTitle: 'I due fiumi della rinascita',
+        ruleText: 'Il Letè cancella il ricordo dei peccati; l’Eunoè ravviva la memoria del bene compiuto.',
+        characters: [
+          { name: 'Matelda', role: "Custode dell'Eden", desc: 'Immerse Dante nelle acque del Letè.' },
+          { name: 'Beatrice', role: 'Nuova guida (la Fede)', desc: 'Appare in veste rossa, manto verde e velo bianco.' }
+        ],
+        verse: '«Puro e disposto a salire a le stelle.»',
+        paraphrase: 'Completamente purificato e pronto a volare verso il Paradiso.'
+      },
+      {
+        id: 'para_overview', cantica: 'paradiso', shortLabel: 'Panoramica Paradiso',
+        badge: 'PARADISO • CANTO I', title: 'I 9 Cieli Concentrici del Paradiso',
+        coords: 'Sfere celesti concentriche intorno alla Terra + Empireo',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 27,
+        caption: "Le nove sfere trasparenti ruotano concentriche attorno alla Terra fino all'Empireo.",
+        summary: "Attorno alla Terra ruotano nove immense sfere trasparenti concentriche e allineate sullo stesso piano: sette pianeti/astri, le Stelle Fisse e il Primo Mobile.",
+        ruleTitle: 'Come appaiono i Beati',
+        ruleText: 'Tutti i beati vivono nell’Empireo ma si mostrano nei diversi cieli in ordine crescente di beatitudine.',
+        characters: [
+          { name: 'Beatrice', role: 'Guida celeste', desc: 'Col suo sorriso trasmette a Dante la forza di salire ("trasumanar").' }
+        ],
+        verse: '«La gloria di colui che tutto move / per l\'universo penetra.»',
+        paraphrase: "La luce gloriosa di Dio penetra in tutto l'universo."
+      },
+      {
+        id: 'para_c1', cantica: 'paradiso', shortLabel: '1° Cielo Luna',
+        badge: 'PARADISO • CANTI II-V', title: 'Cielo I: La Luna (Mancanti ai voti)',
+        coords: '1ª Sfera celeste • Luce perlacea',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 12,
+        caption: 'Riflessi perlacei simili a volti in acqua limpida: Piccarda Donati sorride serena.',
+        summary: 'Nel corpo lucido della Luna Dante vede immagini tenui: sono le anime di chi fu costretto a rompere i voti religiosi.',
+        ruleTitle: 'Beatitudine perfetta',
+        ruleText: 'Pur nel cielo più basso, le anime sono pienamente felici perché vogliono esattamente ciò che Dio vuole.',
+        characters: [
+          { name: 'Piccarda Donati', role: 'Suora rapita', desc: 'Costretta con la forza dal fratello a lasciare il convento.' },
+          { name: "Costanza d'Altavilla", role: 'Imperatrice', desc: 'Madre di Federico II, splendente di luce serena.' }
+        ],
+        verse: "«E 'n la sua volontade è nostra pace.»",
+        paraphrase: 'La nostra pace perfetta sta nel vivere in armonia con la volontà di Dio.'
+      },
+      {
+        id: 'para_c2', cantica: 'paradiso', shortLabel: '2° Cielo Mercurio',
+        badge: 'PARADISO • CANTI V-VII', title: 'Cielo II: Mercurio (Spiriti attivi)',
+        coords: '2ª Sfera celeste • Splendore rapido',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 13.5,
+        caption: "Mille luci rapide accorrono verso Dante; l'imperatore Giustiniano splende d'oro.",
+        summary: 'I beati appaiono come pure sfere di luce che danzano veloci cantando.',
+        ruleTitle: 'Quali anime incontra qui',
+        ruleText: 'Spiriti attivi che fecero il bene pubblico spinti anche dal desiderio di gloria terrena.',
+        characters: [
+          { name: 'Giustiniano', role: 'Imperatore romano', desc: 'Riordinò le leggi romane e narra la storia dell’Impero.' },
+          { name: 'Romeo di Villanova', role: 'Ministro onesto', desc: 'Servì con lealtà ma fu calunniato ingiustamente.' }
+        ],
+        verse: "«Cesare fui e son Iustiniano.»",
+        paraphrase: 'Fui imperatore in vita e sono Giustiniano.'
+      },
+      {
+        id: 'para_c3', cantica: 'paradiso', shortLabel: '3° Cielo Venere',
+        badge: 'PARADISO • CANTI VIII-IX', title: 'Cielo III: Venere (Spiriti amanti)',
+        coords: '3ª Sfera celeste • Luci rosate in vortice',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 15,
+        caption: 'Scie luminose color oro e rosa ruotano veloci attorno a Dante e Beatrice.',
+        summary: 'Il cielo della stella dell’amore ospita le anime che trasformarono la passione terrena in amore puro.',
+        ruleTitle: 'Quali anime incontra qui',
+        ruleText: 'Spiriti amanti che si muovono in cerchi rapidissimi cantando "Osanna".',
+        characters: [
+          { name: 'Carlo Martello', role: 'Principe amico di Dante', desc: 'Spiega che la società funziona grazie alla diversità dei talenti.' },
+          { name: 'Cunizza da Romano', role: 'Donna generosa', desc: 'Dedicò la vecchiaia ad aiutare i poveri.' }
+        ],
+        verse: '«Tutti sem presti / al tuo piacer, perché di noi ti gioi.»',
+        paraphrase: 'Siamo tutti felici di rispondere alle tue domande.'
+      },
+      {
+        id: 'para_c4', cantica: 'paradiso', shortLabel: '4° Cielo Sole',
+        badge: 'PARADISO • CANTI X-XIV', title: 'Cielo IV: Il Sole (Spiriti sapienti)',
+        coords: '4ª Sfera celeste • Luce vivissima',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 16.8,
+        caption: 'Due corone concentriche di dodici luci circondano Dante e Beatrice danzando.',
+        summary: 'I grandi filosofi e maestri di fede brillano più intensamente del Sole stesso.',
+        ruleTitle: 'Quali anime incontra qui',
+        ruleText: 'Spiriti sapienti disposti in due corone che ruotano e cantano in armonia.',
+        characters: [
+          { name: "San Tommaso d'Aquino", role: 'Filosofo domenicano', desc: 'Elogia con generosità San Francesco.' },
+          { name: 'San Bonaventura', role: 'Teologo francescano', desc: 'Tesse le lodi di San Domenico.' }
+        ],
+        verse: '«Io vidi più folgór vivi e vincenti / far di noi centro e di sé far corona.»',
+        paraphrase: 'Vidi luci più forti del sole disporsi a corona attorno a noi.'
+      },
+      {
+        id: 'para_c5', cantica: 'paradiso', shortLabel: '5° Cielo Marte',
+        badge: 'PARADISO • CANTI XIV-XVIII', title: 'Cielo V: Marte (Combattenti per la fede)',
+        coords: '5ª Sfera celeste • Luce rosso rubino',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 18.5,
+        caption: "Una gigantesca Croce luminosa si accende nel cielo rosso; l'antenato Cacciaguida accoglie Dante.",
+        summary: 'Le anime dei martiri e dei cavalieri formano una grande Croce greca percorsa da scintille.',
+        ruleTitle: 'Quali anime incontra qui',
+        ruleText: 'Combattenti e martiri che diedero la vita per difendere la fede e la giustizia.',
+        characters: [
+          { name: 'Cacciaguida', role: 'Trisavolo di Dante', desc: "Ricorda l'antica Firenze onesta e predice l'esilio di Dante." }
+        ],
+        verse: '«Tu proverai sì come sa di sale / lo pane altrui.»',
+        paraphrase: 'Proverai quanto è amaro vivere da esiliato ospite in case altrui.'
+      },
+      {
+        id: 'para_c6', cantica: 'paradiso', shortLabel: '6° Cielo Giove',
+        badge: 'PARADISO • CANTI XVIII-XX', title: 'Cielo VI: Giove (Spiriti giusti)',
+        coords: '6ª Sfera celeste • Luce bianco-argento e oro',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 20.5,
+        caption: "Migliaia di faville d'oro compongono nel cielo una maestosa Aquila coronata.",
+        summary: "Le luci formano la frase «DILIGITE IUSTITIAM» e poi l'Aquila imperiale che parla con una sola voce.",
+        ruleTitle: 'Quali anime incontra qui',
+        ruleText: 'Sovrani e governanti giusti uniti in perfetta armonia come un solo essere.',
+        characters: [
+          { name: "L'Aquila della Giustizia", role: 'Simbolo corale', desc: "Il suo occhio è formato da re giusti come Davide e Traiano." }
+        ],
+        verse: '«Diligite iustitiam, qui iudicatis terram.»',
+        paraphrase: 'Amate la giustizia, voi che governate la Terra.'
+      },
+      {
+        id: 'para_c7', cantica: 'paradiso', shortLabel: '7° Cielo Saturno',
+        badge: 'PARADISO • CANTI XXI-XXII', title: 'Cielo VII: Saturno (Spiriti contemplativi)',
+        coords: '7ª Sfera celeste • Silenzio sacro e Scala d’oro',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 22.5,
+        caption: "Una lunghissima Scala d'oro sale verso l'alto fino a perdersi nello spazio.",
+        summary: "Beatrice non sorride e i beati non cantano: la loro gioia sarebbe troppo forte per i sensi di Dante.",
+        ruleTitle: 'Quali anime incontra qui',
+        ruleText: 'Monaci ed eremiti dedicati al silenzio, allo studio e alla preghiera.',
+        characters: [
+          { name: 'San Pier Damiani', role: 'Eremita e vescovo', desc: 'Critica il lusso dei prelati rispetto alla semplicità apostolica.' },
+          { name: 'San Benedetto', role: 'Fondatore', desc: 'Ricorda i monasteri basati su preghiera e lavoro.' }
+        ],
+        verse: "«Di color d'oro in che raggio traluce / vid'io uno scaleo eretto in suso.»",
+        paraphrase: "Vidi una scala splendente come oro salire così in alto da perdersi alla vista."
+      },
+      {
+        id: 'para_c8', cantica: 'paradiso', shortLabel: '8° Stelle Fisse',
+        badge: 'PARADISO • CANTI XXII-XXVII', title: 'Cielo VIII: Le Stelle Fisse',
+        coords: '8ª Sfera celeste • Costellazione dei Gemelli',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 24.5,
+        caption: 'Dalla costellazione dei Gemelli Dante guarda giù la minuscola Terra e sostiene l’esame con i tre apostoli.',
+        summary: 'Dante contempla il Trionfo di Cristo e Maria e guarda in basso la piccola Terra ("l’aiuola che ci fa tanto feroci").',
+        ruleTitle: "L'esame di Dante",
+        ruleText: 'San Pietro, San Giacomo e San Giovanni interrogano Dante su Fede, Speranza e Carità.',
+        characters: [
+          { name: 'Pietro, Giacomo e Giovanni', role: 'I tre Apostoli', desc: 'Esaminano e lodano le risposte perfette di Dante.' },
+          { name: 'Adamo', role: 'Il primo uomo', desc: 'Risponde sulla creazione e sulla prima lingua parlata.' }
+        ],
+        verse: "«L'aiuola che ci fa tanto feroci, / volgendom'io con li etterni Gemelli.»",
+        paraphrase: 'Quella piccola Terra per cui gli uomini si fanno così feroci guerre.'
+      },
+      {
+        id: 'para_c9', cantica: 'paradiso', shortLabel: '9° Primo Mobile',
+        badge: 'PARADISO • CANTI XXVII-XXIX', title: 'Cielo IX: Il Primo Mobile',
+        coords: '9ª Sfera celeste • Confine dello spazio fisico',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 26.5,
+        caption: 'Nove cerchi infuocati di angeli ruotano attorno a un punto luminoso che simboleggia Dio.',
+        summary: 'È l’ultima sfera materiale: trasmette il movimento a tutti i cieli più interni e dà origine al tempo.',
+        ruleTitle: 'Le Gerarchie Angeliche',
+        ruleText: 'Più un cerchio angelico è vicino al Punto centrale (Dio), più gira veloce e brilla forte.',
+        characters: [
+          { name: 'I Nove Cori Angelici', role: 'Motori dei cieli', desc: 'Dai Serafini fino agli Angeli custodi.' }
+        ],
+        verse: '«Un punto vidi che raggiava lume / acuto sì...»',
+        paraphrase: 'Vidi un punto piccolissimo che emetteva una luce acutissima.'
+      },
+      {
+        id: 'para_empireo', cantica: 'paradiso', shortLabel: 'Empireo (Candida Rosa)',
+        badge: 'PARADISO • CANTI XXX-XXXIII', title: "L'Empireo: La Candida Rosa e la visione di Dio",
+        coords: 'Fuori dallo spazio e dal tempo • Pura luce immobile',
+        cameraPreset: 'paradiso', focusPoint: [0, 0, 0], focusRadius: 29,
+        caption: 'Un immenso anfiteatro a forma di rosa bianca accoglie tutti i beati sotto i tre cerchi della Trinità.',
+        summary: 'L’Empireo è pura luce intellettuale, amore e gioia. San Bernardo guida Dante alla visione suprema di Dio.',
+        ruleTitle: 'Il culmine del viaggio',
+        ruleText: 'Dante vede l’universo legato in un solo volume e i tre cerchi colorati della Trinità.',
+        characters: [
+          { name: 'San Bernardo', role: 'Ultima guida', desc: 'Sostituisce Beatrice negli ultimi tre canti.' },
+          { name: 'La Vergine Maria', role: 'Regina della Candida Rosa', desc: 'Accoglie la preghiera per la visione finale.' }
+        ],
+        verse: "«L'amor che move il sole e l'altre stelle.»",
+        paraphrase: "La forza divina dell'Amore che muove in armonia il sole e le stelle."
+      }
+    ];
+
+    const ZONE_BY_ID = {};
+    ZONES.forEach((z, idx) => { z.index = idx; ZONE_BY_ID[z.id] = z; });
+
+    let activePage = 'cosmos';
+    let currentZoneId = 'terra_cosmo';
+    let visitedSet = new Set(['terra_cosmo']);
+    let cutawayMode = true;
+    let autoRotate = true;
+    let sphereOpacity = 0.22;
+
+    function saveState() {
+      try {
+        localStorage.setItem('dante_atlas_state_v2', JSON.stringify({
+          activePage, currentZoneId, visitedZones: Array.from(visitedSet), cutawayMode, autoRotate, sphereOpacity
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('dante_atlas_state_v2');
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (s.activePage && ['cosmos', 'inferno', 'purgatorio', 'paradiso'].includes(s.activePage)) activePage = s.activePage;
+        if (s.currentZoneId && ZONE_BY_ID[s.currentZoneId]) currentZoneId = s.currentZoneId;
+        if (Array.isArray(s.visitedZones)) s.visitedZones.forEach(id => { if (ZONE_BY_ID[id]) visitedSet.add(id); });
+        if (typeof s.cutawayMode === 'boolean') cutawayMode = s.cutawayMode;
+        if (typeof s.autoRotate === 'boolean') autoRotate = s.autoRotate;
+        if (typeof s.sphereOpacity === 'number') sphereOpacity = Math.max(0.08, Math.min(0.7, s.sphereOpacity));
+      } catch (e) {}
+    }
+
+    function svgDante(x, y, scale, pose) {
+      const s = scale || 1;
+      const rightArm = pose === 'pointUp'
+        ? '<path d="M10,-52 C20,-66 28,-80 34,-94 L30,-95 C24,-82 16,-68 6,-56 Z" fill="#a82729" stroke="#3d0c0d" stroke-width="1"/>'
+        : pose === 'pray'
+          ? '<path d="M10,-48 C20,-54 25,-62 24,-70 L20,-70 C20,-63 16,-57 7,-52 Z" fill="#a82729" stroke="#3d0c0d" stroke-width="1"/>'
+          : '<path d="M10,-50 C20,-46 28,-40 34,-34 L31,-31 C25,-37 18,-42 8,-46 Z" fill="#a82729" stroke="#3d0c0d" stroke-width="1"/>';
+      return `
+        <g transform="translate(${x},${y}) scale(${s})">
+          <path d="M-18,0 C-17,-26 -12,-48 -9,-60 L11,-60 C15,-44 19,-22 18,0 C8,4 -8,4 -18,0 Z" fill="url(#g-dante-robe)" stroke="#3d0c0d" stroke-width="1.2"/>
+          <path d="M-8,-60 C2,-46 10,-28 14,0" fill="none" stroke="#f2ece1" stroke-width="2" opacity="0.45"/>
+          <path d="M-4,-78 C6,-79 12,-73 12,-66 C12,-58 6,-54 -2,-55 C-7,-56 -8,-69 -4,-78 Z" fill="var(--illo-skin)"/>
+          <path d="M-7,-74 C-9,-66 -6,-57 0,-54 C6,-52 11,-57 10,-61 C5,-58 -2,-60 -3,-68 Z" fill="#8f2426"/>
+          <path d="M-6,-75 Q3,-83 12,-74" fill="none" stroke="#6fa843" stroke-width="2.5" stroke-linecap="round"/>
+          ${rightArm}
+        </g>
+      `;
+    }
+
+    function svgVirgilio(x, y, scale, flip) {
+      const s = scale || 1;
+      const fx = flip ? -s : s;
+      return `
+        <g transform="translate(${x},${y}) scale(${fx},${s})">
+          <path d="M-18,0 C-18,-24 -13,-48 -10,-62 L12,-62 C16,-44 20,-22 19,0 C8,4 -8,4 -18,0 Z" fill="url(#g-virgil-robe)" stroke="#24382f" stroke-width="1.2"/>
+          <path d="M-10,-60 C2,-48 12,-34 16,-12 L10,-8 C4,-28 -4,-44 -14,-54 Z" fill="#c9a255" opacity="0.65"/>
+          <path d="M-6,-48 C-6,-28 -4,-14 -3,0" fill="none" stroke="#2c4439" stroke-width="1.3" opacity="0.7"/>
+          <path d="M-4,-78 C6,-79 12,-73 12,-66 C12,-58 6,-54 -2,-55 C-7,-56 -8,-69 -4,-78 Z" fill="var(--illo-skin)"/>
+          <path d="M-7,-74 C-9,-66 -6,-57 0,-54 C6,-52 11,-57 10,-61 C5,-58 -2,-60 -3,-68 Z" fill="#70685c"/>
+          <path d="M-6,-75 Q3,-83 12,-74" fill="none" stroke="#8ab852" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M10,-52 C22,-54 32,-60 39,-66 L36,-69 C28,-63 19,-58 9,-57 Z" fill="#5b8271" stroke="#24382f" stroke-width="1"/>
+          <circle cx="38" cy="-68" r="2.6" fill="var(--illo-skin)"/>
+        </g>
+      `;
+    }
+
+    function svgBeatrice(x, y, scale) {
+      const s = scale || 1;
+      return `
+        <g transform="translate(${x},${y}) scale(${s})">
+          <circle cx="0" cy="-68" r="26" fill="url(#g-halo)" opacity="0.65"/>
+          <path d="M-19,0 C-17,-26 -11,-48 -8,-60 L9,-60 C12,-46 18,-24 20,0 C8,4 -8,4 -19,0 Z" fill="var(--illo-beatrice-crimson)" stroke="#5c1720" stroke-width="1.1"/>
+          <path d="M-15,-4 C-16,-28 -11,-48 -9,-59 C-2,-52 4,-30 7,-2 Z" fill="var(--illo-beatrice-green)" opacity="0.9"/>
+          <path d="M-10,-74 C-18,-66 -20,-48 -14,-34 L-4,-58 C4,-58 10,-64 12,-74 Z" fill="var(--illo-beatrice-white)" opacity="0.9"/>
+          <path d="M-4,-76 C4,-78 9,-72 9,-66 C9,-59 4,-56 -2,-57 C-6,-58 -6,-69 -4,-76 Z" fill="#f2cfb3"/>
+          <path d="M-7,-74 C-9,-66 -6,-59 -2,-58 C-4,-64 -3,-71 3,-74 Z" fill="#d9a441"/>
+          <path d="M-6,-76 Q2,-83 9,-75" fill="none" stroke="#6aa84f" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M8,-52 C18,-64 25,-78 29,-92 L25,-93 C20,-80 13,-67 4,-56 Z" fill="var(--illo-beatrice-crimson)"/>
+        </g>
+      `;
+    }
+
+    function svgSinner(x, y, scale, rot, color, pose) {
+      const s = scale || 1;
+      const r = rot || 0;
+      const fill = color || '#c99878';
+      if (pose === 'flying') {
+        return `<g transform="translate(${x},${y}) rotate(${r}) scale(${s})"><path d="M-32,8 C-18,-4 -4,-10 14,-8 C24,-7 30,-2 28,4 C16,7 2,12 -18,16 C-26,18 -34,13 -32,8 Z" fill="${fill}" opacity="0.88"/><path d="M18,-10 C25,-12 31,-7 29,-1 C26,4 19,4 15,0 Z" fill="${fill}"/><path d="M-30,10 C-42,16 -52,20 -60,22" stroke="${fill}" stroke-width="5" stroke-linecap="round" opacity="0.8"/></g>`;
+      }
+      if (pose === 'prone') {
+        return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-34,0 C-26,-10 -8,-12 10,-9 C24,-7 32,-2 34,4 L-30,4 Z" fill="${fill}" stroke="#201815" stroke-width="1"/><path d="M22,-8 C29,-9 34,-4 33,2 C28,5 22,4 19,0 Z" fill="${fill}"/></g>`;
+      }
+      if (pose === 'bent') {
+        return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-18,0 C-20,-18 -14,-34 4,-38 C16,-40 24,-32 22,-22 C16,-14 6,-12 -4,-12 L-8,0 Z" fill="${fill}" stroke="#241c18" stroke-width="1"/><path d="M18,-33 C25,-34 29,-28 27,-21 C23,-17 17,-18 15,-23 Z" fill="${fill}"/></g>`;
+      }
+      return `<g transform="translate(${x},${y}) rotate(${r}) scale(${s})"><path d="M-10,0 C-12,-20 -8,-38 -5,-48 L8,-48 C11,-34 13,-18 12,0 Z" fill="${fill}" stroke="#261915" stroke-width="1"/><path d="M-3,-60 C4,-62 9,-57 9,-51 C8,-45 3,-43 -3,-44 C-7,-45 -7,-54 -3,-60 Z" fill="${fill}"/><path d="M6,-42 C16,-48 22,-56 26,-62" stroke="${fill}" stroke-width="4" stroke-linecap="round"/></g>`;
+    }
+
+    function svgFlame(x, y, w, h, opacity) {
+      const op = opacity || 0.9;
+      return `<g transform="translate(${x},${y})" opacity="${op}"><path d="M0,0 C-${w*0.55},-${h*0.25} -${w*0.4},-${h*0.72} 0,-${h} C${w*0.22},-${h*0.7} ${w*0.65},-${h*0.35} 0,0 Z" fill="url(#g-fire)"/><path d="M0,0 C-${w*0.28},-${h*0.2} -${w*0.18},-${h*0.52} 0,-${h*0.72} C${w*0.18},-${h*0.48} ${w*0.3},-${h*0.2} 0,0 Z" fill="#ffe18c" opacity="0.85"/></g>`;
+    }
+
+    function svgAngel(x, y, scale) {
+      const s = scale || 1;
+      return `<g transform="translate(${x},${y}) scale(${s})"><circle cx="0" cy="-42" r="34" fill="url(#g-halo)" opacity="0.7"/><path d="M-4,-48 C-34,-86 -54,-78 -48,-46 C-42,-28 -22,-22 -6,-32 Z" fill="#f3ede0" stroke="#c8b896" stroke-width="1"/><path d="M4,-48 C34,-86 54,-78 48,-46 C42,-28 22,-22 6,-32 Z" fill="#f3ede0" stroke="#c8b896" stroke-width="1"/><path d="M-12,0 C-11,-24 -8,-44 -6,-54 L6,-54 C9,-42 12,-22 13,0 Z" fill="#fff6df" stroke="#d4af57" stroke-width="1"/><circle cx="0" cy="-62" r="7" fill="#f4d2b4"/><path d="M-6,-65 Q0,-73 6,-65" fill="none" stroke="#e5b84b" stroke-width="2.5"/></g>`;
+    }
+
+    function svgLightSoul(x, y, r, color) {
+      const c = color || '#ffd97d';
+      return `<g transform="translate(${x},${y})"><circle cx="0" cy="0" r="${r*2.4}" fill="${c}" opacity="0.22"/><circle cx="0" cy="0" r="${r*1.4}" fill="${c}" opacity="0.5"/><circle cx="0" cy="0" r="${r*0.65}" fill="#fffdf5"/></g>`;
+    }
+
+    function svgDefs() {
+      return `
+        <defs>
+          <linearGradient id="g-dante-robe" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#b83234"/><stop offset="100%" stop-color="#5e1315"/></linearGradient>
+          <linearGradient id="g-virgil-robe" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#608675"/><stop offset="100%" stop-color="#2e473c"/></linearGradient>
+          <linearGradient id="g-fire" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#d6381c"/><stop offset="55%" stop-color="#f27a24"/><stop offset="100%" stop-color="#ffd56b"/></linearGradient>
+          <radialGradient id="g-halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe79e" stop-opacity="0.95"/><stop offset="60%" stop-color="#dfaa5b" stop-opacity="0.35"/><stop offset="100%" stop-color="#dfaa5b" stop-opacity="0"/></radialGradient>
+          <linearGradient id="g-sky-hell" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#14090c"/><stop offset="65%" stop-color="#2e1214"/><stop offset="100%" stop-color="#571f17"/></linearGradient>
+          <linearGradient id="g-sky-purg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#102138"/><stop offset="55%" stop-color="#23496b"/><stop offset="100%" stop-color="#d99666"/></linearGradient>
+          <linearGradient id="g-sky-para" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0a1633"/><stop offset="60%" stop-color="#1a3466"/><stop offset="100%" stop-color="#594a29"/></linearGradient>
+          <linearGradient id="g-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1d5278"/><stop offset="100%" stop-color="#0b1f33"/></linearGradient>
+          <linearGradient id="g-rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4e586e"/><stop offset="100%" stop-color="#1c222e"/></linearGradient>
+        </defs>
+      `;
+    }
+
+    function buildIllustrationSVG(zoneId) {
+      let scene = '';
+      switch (zoneId) {
+        case 'inf_antinferno':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,260 L640,250 L640,360 L0,360 Z" fill="#2a1d1c"/><line x1="210" y1="100" x2="210" y2="215" stroke="#75685a" stroke-width="3"/><path d="M210,104 L280,118 L210,138 Z" fill="#9ea3ad"/>${svgSinner(110,255,0.8,15,'#b5896b','')}${svgSinner(155,258,0.78,18,'#a67b5e','')}${svgSinner(205,252,0.8,16,'#c29678','')}${svgVirgilio(430,322,0.96,true)}${svgDante(485,324,0.96,'')}`;
+          break;
+        case 'inf_acheronte':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,255 Q320,240 640,255 L640,360 L0,360 Z" fill="#0b151e"/><path d="M310,275 C355,305 510,305 560,270 L530,258 L340,260 Z" fill="#3d271a" stroke="#1c0f08" stroke-width="2"/><g transform="translate(465,265)"><path d="M-14,0 C-14,-28 -8,-52 0,-60 C10,-52 15,-28 14,0 Z" fill="#4f3b36"/><path d="M-9,-60 C-12,-76 10,-78 10,-60 C10,-46 -8,-45 -9,-60 Z" fill="#c7bdb5"/><circle cx="-3" cy="-64" r="2.2" fill="#ff5522"/><circle cx="4" cy="-64" r="2.2" fill="#ff5522"/><line x1="-22" y1="-25" x2="45" y2="28" stroke="#80532c" stroke-width="5" stroke-linecap="round"/></g>${svgSinner(390,260,0.75,-6,'#b3886a','')}${svgDante(85,322,0.96,'')}${svgVirgilio(145,320,0.96,false)}`;
+          break;
+        case 'inf_c1':
+          scene = `<rect width="640" height="360" fill="#12141a"/><ellipse cx="380" cy="230" rx="250" ry="180" fill="url(#g-halo)" opacity="0.55"/><path d="M270,250 L270,120 L570,120 L570,250 Z" fill="#3a404d" stroke="#1e222b" stroke-width="2"/><path d="M0,265 Q320,245 640,270 L640,360 L0,360 Z" fill="#2c4a35"/>${svgSinner(355,285,0.9,0,'#8c7a6b','')}${svgSinner(420,285,0.88,0,'#6b7a8c','')}${svgSinner(485,288,0.88,0,'#85685d','')}${svgVirgilio(220,316,1.0,false)}${svgDante(150,318,1.0,'')}`;
+          break;
+        case 'inf_c2_minosse':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><g transform="translate(390,320)"><path d="M-55,0 C-60,-50 -40,-95 0,-100 C40,-105 55,-60 46,0 Z" fill="#4f292b"/><path d="M-14,-100 C-18,-130 22,-132 18,-100 C14,-82 -10,-82 -14,-100 Z" fill="#703538"/><circle cx="-4" cy="-112" r="2.6" fill="#ff5522"/><circle cx="7" cy="-112" r="2.6" fill="#ff5522"/><path d="M-48,-22 Q0,-6 46,-26 M-52,-44 Q0,-28 48,-48" stroke="#8c484c" stroke-width="8" fill="none" stroke-linecap="round"/></g><path d="M0,320 L640,320 L640,360 L0,360 Z" fill="#1c0d10"/>${svgVirgilio(190,328,0.98,false)}${svgDante(120,330,0.98,'')}`;
+          break;
+        case 'inf_c2':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M-20,90 C140,40 310,130 520,65 C590,45 640,70 660,90" stroke="#7a8ca6" stroke-width="4" fill="none" opacity="0.45"/><path d="M40,170 C180,115 340,210 580,130" stroke="#9fb1c9" stroke-width="3" fill="none" opacity="0.38"/>${svgSinner(420,145,1.15,-18,'#d9a487','flying')}${svgSinner(442,162,1.12,-14,'#c2846a','flying')}<path d="M0,330 L640,330 L640,360 L0,360 Z" fill="#1c0d10"/>${svgVirgilio(170,332,0.98,false)}${svgDante(235,332,0.98,'pointUp')}`;
+          break;
+        case 'inf_c3':
+          scene = `<rect width="640" height="360" fill="#12161f"/><g stroke="#7cc4e8" stroke-width="1.5" opacity="0.45"><line x1="60" y1="10" x2="40" y2="250"/><line x1="180" y1="20" x2="160" y2="260"/><line x1="340" y1="5" x2="320" y2="245"/><line x1="480" y1="15" x2="460" y2="255"/></g><path d="M0,270 Q320,255 640,275 L640,360 L0,360 Z" fill="#2d241c"/><g transform="translate(450,285)"><path d="M-55,0 C-55,-45 -25,-70 25,-65 C60,-60 75,-30 68,0 Z" fill="#362824"/><circle cx="-48" cy="-58" r="18" fill="#47322c"/><circle cx="-18" cy="-76" r="19" fill="#47322c"/><circle cx="14" cy="-62" r="18" fill="#47322c"/><circle cx="-54" cy="-62" r="2.5" fill="#ff4d2e"/><circle cx="-22" cy="-80" r="2.5" fill="#ff4d2e"/><circle cx="10" cy="-66" r="2.5" fill="#ff4d2e"/></g>${svgSinner(290,305,0.95,0,'#b38a6d','prone')}${svgVirgilio(150,326,0.98,false)}${svgDante(85,328,0.98,'')}`;
+          break;
+        case 'inf_c4':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,280 Q320,265 640,280 L640,360 L0,360 Z" fill="#291d1d"/><path d="M235,282 C225,215 270,185 312,210 C328,235 320,278 295,285 Z" fill="url(#g-rock)" stroke="#111" stroke-width="2"/><path d="M405,282 C415,215 370,185 328,210 C312,235 320,278 345,285 Z" fill="url(#g-rock)" stroke="#111" stroke-width="2"/>${svgSinner(205,290,1.0,0,'#c29172','bent')}${svgSinner(435,290,-1.0,0,'#b58365','bent')}${svgDante(68,330,0.92,'')}${svgVirgilio(125,328,0.92,false)}`;
+          break;
+        case 'inf_c5':
+        case 'inf_dite':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M420,225 L420,105 L460,105 L460,225 M505,225 L505,80 L550,80 L550,225" fill="#70231c" stroke="#f26430" stroke-width="2"/>${svgFlame(440,108,34,48,0.8)}${svgFlame(528,84,38,55,0.85)}<path d="M0,230 L640,220 L640,360 L0,360 Z" fill="#29241b"/><path d="M100,278 C155,315 315,315 365,276 L335,264 L130,264 Z" fill="#3a271c" stroke="#140c07" stroke-width="2"/>${svgVirgilio(205,272,0.85,false)}${svgDante(262,272,0.85,'')}${zoneId==='inf_dite'?svgAngel(365,205,0.82):svgSinner(405,295,0.95,-10,'#807058','')}`;
+          break;
+        case 'inf_c6':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,280 L640,280 L640,360 L0,360 Z" fill="#211314"/>${svgFlame(130,270,60,95,0.85)}<rect x="70" y="255" width="120" height="58" fill="#494d59" stroke="#181a20" stroke-width="2"/>${svgFlame(470,265,95,130,0.85)}<rect x="380" y="242" width="170" height="72" fill="#4f5461" stroke="#181a20" stroke-width="2"/><g transform="translate(465,242)"><path d="M-20,0 C-22,-32 -16,-56 0,-60 C16,-56 22,-32 20,0 Z" fill="#6b2e2e" stroke="#290c0c" stroke-width="1.5"/><path d="M-8,-78 C2,-80 10,-74 10,-65 C10,-57 3,-54 -6,-56 Z" fill="var(--illo-skin)"/></g>${svgVirgilio(225,326,0.98,false)}${svgDante(290,328,0.98,'')}`;
+          break;
+        case 'inf_c7_1':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,270 Q320,255 640,270 L640,360 L0,360 Z" fill="#8f2119"/><g transform="translate(380,270)"><ellipse cx="0" cy="-16" rx="38" ry="18" fill="#6b442d"/><path d="M12,-28 L14,-64 L30,-64 L32,-28 Z" fill="#d4a37d"/><circle cx="22" cy="-72" r="10" fill="#d4a37d"/><path d="M26,-55 C48,-50 52,-36 30,-30" stroke="#c9a255" stroke-width="2.5" fill="none"/></g>${svgVirgilio(155,318,0.95,false)}${svgDante(215,318,0.95,'')}`;
+          break;
+        case 'inf_c7_2':
+          scene = `<rect width="640" height="360" fill="#171214"/><path d="M0,280 L640,280 L640,360 L0,360 Z" fill="#291d1c"/><path d="M445,290 C440,225 425,180 415,115 M445,215 C475,185 505,165 520,125 M435,190 C395,165 370,150 355,110" stroke="#473026" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M500,132 C485,110 510,90 535,108 C545,118 535,134 518,134 Z" fill="#3a282e"/>${svgVirgilio(155,322,0.96,false)}${svgDante(220,322,0.96,'pointUp')}`;
+          break;
+        case 'inf_c7_3':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,260 L640,255 L640,360 L0,360 Z" fill="#593524"/>${svgFlame(280,110,18,28,0.85)}${svgFlame(410,165,20,30,0.85)}${svgFlame(520,95,18,26,0.85)}${svgFlame(570,220,20,32,0.85)}${svgSinner(420,305,0.95,0,'#b58667','prone')}${svgVirgilio(150,322,0.95,false)}${svgDante(215,322,0.95,'')}`;
+          break;
+        case 'inf_c8':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,250 Q320,210 640,250 L640,360 L0,360 Z" fill="#2d3038"/><path d="M140,260 Q320,145 500,260 L470,270 Q320,175 170,270 Z" fill="url(#g-rock)" stroke="#111" stroke-width="2"/><g transform="translate(465,305)"><path d="M0,0 C-38,-35 -28,-95 -12,-125 C-2,-95 4,-75 8,-95 C22,-130 34,-115 24,-65 C35,-30 15,-10 0,0 Z" fill="url(#g-fire)"/></g>${svgVirgilio(270,198,0.85,false)}${svgDante(320,196,0.85,'pointUp')}`;
+          break;
+        case 'inf_c9_caina':
+        case 'inf_c9_antenora':
+        case 'inf_c9_tolomea':
+          scene = `<rect width="640" height="360" fill="#08121f"/><path d="M0,245 L640,245 L640,360 L0,360 Z" fill="url(#g-sea)"/><path d="M0,245 L640,245 L640,268 L0,268 Z" fill="var(--illo-ice)" opacity="0.6"/><circle cx="340" cy="272" r="14" fill="#a89eb0"/><circle cx="372" cy="274" r="14" fill="#8c8394"/><circle cx="430" cy="295" r="12" fill="#9ea6b8"/>${svgVirgilio(150,258,0.92,false)}${svgDante(95,258,0.92,'')}`;
+          break;
+        case 'inf_c9':
+          scene = `<rect width="640" height="360" fill="#08121f"/><path d="M0,245 L640,245 L640,360 L0,360 Z" fill="url(#g-sea)"/><path d="M0,245 L640,245 L640,265 L0,265 Z" fill="var(--illo-ice)" opacity="0.55"/><g transform="translate(410,255)"><path d="M-28,-95 C-95,-165 -145,-120 -130,-45 C-95,-70 -55,-55 -28,-65 Z" fill="#2a1a24" stroke="#110a0f" stroke-width="1.5"/><path d="M28,-95 C95,-165 145,-120 130,-45 C95,-70 55,-55 28,-65 Z" fill="#2a1a24" stroke="#110a0f" stroke-width="1.5"/><path d="M-42,0 C-46,-65 -35,-110 0,-115 C35,-110 46,-65 42,0 Z" fill="#3b262c"/><circle cx="-18" cy="-126" r="14" fill="#d9b452"/><circle cx="18" cy="-126" r="14" fill="#211c21"/><circle cx="0" cy="-130" r="16" fill="#a82828"/><circle cx="-5" cy="-133" r="2.2" fill="#fff"/><circle cx="5" cy="-133" r="2.2" fill="#fff"/></g>${svgVirgilio(105,255,0.88,false)}${svgDante(62,256,0.88,'')}`;
+          break;
+        case 'purg_overview':
+        case 'purg_anti':
+          scene = `<rect width="640" height="360" fill="url(#g-sky-purg)"/>${svgLightSoul(130,62,5,'#ffe79e')}${svgLightSoul(170,92,4,'#ffe79e')}${svgLightSoul(115,110,4,'#ffe79e')}${svgLightSoul(150,140,4,'#ffe79e')}<path d="M0,265 Q320,255 640,265 L640,360 L0,360 Z" fill="url(#g-sea)"/><path d="M170,275 L245,215 L290,155 L340,68 L410,68 L460,155 L505,215 L580,275 Z" fill="url(#g-rock)" stroke="#232c3b" stroke-width="1.5"/><path d="M335,68 Q375,46 415,68 Z" fill="#468c64"/>${svgAngel(105,278,0.65)}<path d="M60,285 Q105,305 150,285 Z" fill="#dfd5c5"/>`;
+          break;
+        case 'purg_eden':
+          scene = `<rect width="640" height="360" fill="#204a42"/><circle cx="450" cy="105" r="140" fill="url(#g-halo)" opacity="0.6"/><path d="M0,255 L640,245 L640,360 L0,360 Z" fill="#2d6346"/><path d="M0,295 Q320,275 640,305 L640,340 Q320,310 0,335 Z" fill="#63b5d6" opacity="0.85"/>${svgBeatrice(450,285,1.08)}${svgDante(155,328,1.0,'pray')}`;
+          break;
+        case 'para_empireo':
+          scene = `<rect width="640" height="360" fill="#211608"/><circle cx="380" cy="155" r="220" fill="url(#g-halo)" opacity="0.75"/><g transform="translate(390,190)" opacity="0.85"><ellipse cx="0" cy="30" rx="185" ry="95" fill="#fff7e2" opacity="0.22" stroke="#ffd97d" stroke-width="1.5"/><ellipse cx="0" cy="15" rx="145" ry="72" fill="#fff7e2" opacity="0.25" stroke="#ffd97d" stroke-width="1.5"/><ellipse cx="0" cy="0" rx="102" ry="48" fill="#fff7e2" opacity="0.3" stroke="#ffffff" stroke-width="1.5"/></g><g transform="translate(390,78)"><circle cx="-18" cy="12" r="32" fill="none" stroke="#7cc4e8" stroke-width="4.5"/><circle cx="18" cy="12" r="32" fill="none" stroke="#ffd97d" stroke-width="4.5"/><circle cx="0" cy="-16" r="32" fill="none" stroke="#e07a5f" stroke-width="4.5"/></g>${svgDante(120,322,0.98,'pray')}`;
+          break;
+        default:
+          if (zoneId && zoneId.startsWith('purg_')) {
+            scene = `<rect width="640" height="360" fill="url(#g-sky-purg)"/><path d="M0,275 L640,260 L640,360 L0,360 Z" fill="#525c6b"/>${zoneId==='purg_c7'?svgFlame(410,285,120,210,0.9)+svgFlame(490,285,110,190,0.85):''}${svgVirgilio(175,322,0.98,false)}${svgDante(245,324,0.98,'')}`;
+          } else if (zoneId && zoneId.startsWith('para_')) {
+            scene = `<rect width="640" height="360" fill="url(#g-sky-para)"/><circle cx="420" cy="175" r="125" fill="none" stroke="#ffd97d" stroke-width="2" opacity="0.6"/><circle cx="420" cy="175" r="85" fill="none" stroke="#7cc4e8" stroke-width="2" opacity="0.65"/>${svgLightSoul(420,175,16,'#ffd97d')}${svgLightSoul(340,120,9,'#ffffff')}${svgLightSoul(505,130,9,'#ffe79e')}${svgBeatrice(175,318,1.0)}${svgDante(110,322,1.0,'pointUp')}`;
+          } else {
+            scene = `<rect width="640" height="360" fill="url(#g-sky-purg)"/><path d="M350,360 C410,230 500,145 640,130 L640,360 Z" fill="#2e4a3d"/><circle cx="565" cy="95" r="56" fill="url(#g-halo)"/><circle cx="565" cy="95" r="22" fill="#ffd97d"/><path d="M0,315 Q320,285 640,320 L640,360 L0,360 Z" fill="#17221d"/>${svgVirgilio(175,326,1.05,false)}${svgDante(245,330,1.05,'pointUp')}`;
+          }
+          break;
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" aria-hidden="true">${svgDefs()}${scene}</svg>`;
+    }
+
+    const engines = { cosmos: null, inferno: null, purgatorio: null, paradiso: null };
+    const cutawayShells = [];
+    const orbitingObjects = [];
+
+    function createEngine(canvasId, fallbackId, tooltipId, camInit) {
+      const canvas = document.getElementById(canvasId);
+      const fallback = document.getElementById(fallbackId);
+      if (!canvas || typeof THREE === 'undefined') {
+        if (fallback) fallback.classList.add('visible');
+        return null;
+      }
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      } catch (e) {
+        if (fallback) fallback.classList.add('visible');
+        return null;
+      }
+      const scene = new THREE.Scene();
+      const raycaster = new THREE.Raycaster();
+      const parent = canvas.parentElement;
+      const w = Math.max(300, parent ? parent.clientWidth : 680);
+      const h = Math.max(260, parent ? parent.clientHeight : 460);
+      const camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 220);
+      renderer.setSize(w, h, false);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      const eng = {
+        canvas, scene, camera, renderer, raycaster, tooltipId,
+        clickable: [],
+        pointer: { x: 0, y: 0 },
+        hovered: null,
+        isDragging: false,
+        dragStart: { x: 0, y: 0 },
+        downPos: { x: 0, y: 0 },
+        cam: {
+          theta: camInit.theta, phi: camInit.phi, radius: camInit.radius,
+          tTheta: camInit.theta, tPhi: camInit.phi, tRadius: camInit.radius,
+          look: camInit.look.slice(), tLook: camInit.look.slice()
+        }
+      };
+
+      eng.addClickable = (mesh, zoneId, baseEmissive = 0.3) => {
+        mesh.userData.zoneId = zoneId;
+        mesh.userData.baseEmissive = baseEmissive;
+        eng.clickable.push(mesh);
+      };
+
+      canvas.addEventListener('pointerdown', e => {
+        eng.isDragging = true;
+        eng.dragStart = { x: e.clientX, y: e.clientY };
+        eng.downPos = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('pointermove', e => {
+        const rect = canvas.getBoundingClientRect();
+        if (eng.isDragging) {
+          const dx = e.clientX - eng.dragStart.x;
+          const dy = e.clientY - eng.dragStart.y;
+          eng.dragStart = { x: e.clientX, y: e.clientY };
+          eng.cam.tTheta -= dx * 0.008;
+          eng.cam.tPhi = Math.max(0.15, Math.min(Math.PI - 0.15, eng.cam.tPhi - dy * 0.008));
+          hideTooltip(eng.tooltipId);
+          return;
+        }
+        if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+          eng.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          eng.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          const hit = raycastEngine(eng);
+          if (hit) {
+            canvas.style.cursor = 'pointer';
+            showTooltip(eng.tooltipId, hit, e.clientX - rect.left, e.clientY - rect.top);
+            eng.hovered = hit;
+          } else {
+            canvas.style.cursor = 'grab';
+            hideTooltip(eng.tooltipId);
+            eng.hovered = null;
+          }
+          refreshHighlights();
+        }
+      });
+      window.addEventListener('pointerup', e => {
+        if (!eng.isDragging) return;
+        eng.isDragging = false;
+        if (Math.hypot(e.clientX - eng.downPos.x, e.clientY - eng.downPos.y) < 6) {
+          const rect = canvas.getBoundingClientRect();
+          if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+            eng.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            eng.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            const hit = raycastEngine(eng);
+            if (hit) selectZone(hit, true);
+          }
+        }
+      });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        eng.cam.tRadius = Math.max(3.5, Math.min(46, eng.cam.tRadius + (e.deltaY > 0 ? 2.2 : -2.2)));
+      }, { passive: false });
+
+      return eng;
+    }
+
+    function raycastEngine(eng) {
+      eng.raycaster.setFromCamera(eng.pointer, eng.camera);
+      const hits = eng.raycaster.intersectObjects(eng.clickable, false);
+      if (!hits.length) return null;
+      hits.sort((a, b) => a.distance - b.distance);
+      for (let i = 0; i < hits.length; i++) {
+        if (hits[i].object.userData.isLucifer) {
+          return 'inf_c9';
+        }
+      }
+      for (let i = 0; i < hits.length; i++) {
+        if (hits[i].object.userData.zoneId && hits[i].object.userData.zoneId !== 'terra_cosmo') {
+          return hits[i].object.userData.zoneId;
+        }
+      }
+      return hits[0].object.userData.zoneId || null;
+    }
+
+    function showTooltip(tooltipId, zoneId, x, y) {
+      const el = document.getElementById(tooltipId);
+      const zone = ZONE_BY_ID[zoneId];
+      if (!el || !zone) return;
+      el.innerHTML = `${zone.shortLabel}<span>${zone.badge}</span>`;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.classList.add('visible');
+    }
+
+    function hideTooltip(tooltipId) {
+      const el = document.getElementById(tooltipId);
+      if (el) el.classList.remove('visible');
+    }
+
+    function refreshHighlights() {
+      Object.values(engines).forEach(eng => {
+        if (!eng || !eng.clickable) return;
+        eng.clickable.forEach(mesh => {
+          const mat = mesh.material;
+          if (!mat || typeof mat.emissiveIntensity !== 'number') return;
+          const zId = mesh.userData.zoneId;
+          const base = typeof mesh.userData.baseEmissive === 'number' ? mesh.userData.baseEmissive : 0.3;
+          if (zId === currentZoneId) {
+            mat.emissiveIntensity = Math.min(1.0, base + 0.45);
+          } else if (zId === eng.hovered) {
+            mat.emissiveIntensity = Math.min(0.95, base + 0.25);
+          } else {
+            mat.emissiveIntensity = base;
+          }
+        });
+      });
+    }
+
+    function buildCosmosScene() {
+      const eng = createEngine('cosmos-canvas', 'cosmos-fallback', 'tooltip-cosmos', { theta: 0.55, phi: 1.12, radius: 26, look: [0, 0, 0] });
+      if (!eng) return;
+      engines.cosmos = eng;
+      const { scene } = eng;
+      eng.animItems = { orbits: [], cosmosOrbits: [] };
+
+      scene.add(new THREE.AmbientLight(0xcbd8f0, 0.78));
+      const sun = new THREE.DirectionalLight(0xffe9bd, 1.15); sun.position.set(18, 22, 16); scene.add(sun);
+      const infL = new THREE.PointLight(0xf26430, 1.6, 7); infL.position.set(0, 0.6, 0); scene.add(infL);
+
+      const sGeo = new THREE.BufferGeometry();
+      const sPos = new Float32Array(600 * 3);
+      for (let i = 0; i < 600; i++) {
+        const r = 38 + Math.random() * 45, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+        sPos[i*3] = r * Math.sin(p) * Math.cos(t); sPos[i*3+1] = r * Math.cos(p); sPos[i*3+2] = r * Math.sin(p) * Math.sin(t);
+      }
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      scene.add(new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xf2ece1, size: 0.18, transparent: true, opacity: 0.7 })));
+
+      const northCut = new THREE.SphereGeometry(2.4, 48, 24, Math.PI * 0.35, Math.PI * 1.4, 0, Math.PI * 0.5);
+      const northFull = new THREE.SphereGeometry(2.4, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5);
+
+      function createMedievalEarthTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#184e78';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.fillStyle = '#4a8553';
+        ctx.beginPath();
+        ctx.moveTo(140, 0); ctx.lineTo(900, 0);
+        ctx.bezierCurveTo(920, 48, 885, 96, 810, 108);
+        ctx.bezierCurveTo(640, 118, 390, 116, 210, 104);
+        ctx.bezierCurveTo(155, 86, 132, 42, 140, 0);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = '#56945c';
+        ctx.beginPath();
+        ctx.moveTo(155, 118);
+        ctx.bezierCurveTo(265, 114, 395, 115, 502, 120);
+        ctx.bezierCurveTo(506, 158, 494, 198, 455, 212);
+        ctx.bezierCurveTo(355, 224, 235, 216, 165, 188);
+        ctx.bezierCurveTo(146, 166, 146, 138, 155, 118);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = '#639957';
+        ctx.beginPath();
+        ctx.moveTo(522, 120);
+        ctx.bezierCurveTo(645, 115, 765, 116, 855, 126);
+        ctx.bezierCurveTo(882, 156, 872, 196, 815, 212);
+        ctx.bezierCurveTo(715, 224, 605, 218, 532, 196);
+        ctx.bezierCurveTo(516, 172, 516, 144, 522, 120);
+        ctx.closePath(); ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const medievalEarthTex = createMedievalEarthTexture();
+      const northMesh = new THREE.Mesh(
+        cutawayMode ? northCut : northFull,
+        new THREE.MeshPhongMaterial({
+          map: medievalEarthTex,
+          emissive: 0x0b253d,
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      scene.add(northMesh); eng.addClickable(northMesh, 'terra_cosmo', 0.25);
+      cutawayShells.push({ mesh: northMesh, fullGeo: northFull, cutGeo: northCut });
+
+      const southMesh = new THREE.Mesh(new THREE.SphereGeometry(2.4, 32, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), new THREE.MeshPhongMaterial({ color: 0x1b4f7a, emissive: 0x0b253d, emissiveIntensity: 0.4, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
+      scene.add(southMesh); eng.addClickable(southMesh, 'terra_cosmo', 0.4);
+
+      const axisGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 2.75, 0),
+        new THREE.Vector3(0, -5.25, 0)
+      ]);
+      const axisLine = new THREE.Line(
+        axisGeo,
+        new THREE.LineDashedMaterial({ color: 0xdfaa5b, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.72 })
+      );
+      axisLine.computeLineDistances();
+      scene.add(axisLine);
+
+      const jeruGroup = new THREE.Group();
+      jeruGroup.position.set(0, 2.42, 0);
+      const jeruBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.34, 0.08, 12),
+        new THREE.MeshPhongMaterial({ color: 0xd9c7a3, emissive: 0x6b5633, emissiveIntensity: 0.35 })
+      );
+      const jeruDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshPhongMaterial({ color: 0xdfaa5b, emissive: 0x8c6222, emissiveIntensity: 0.45 })
+      );
+      jeruDome.position.y = 0.04;
+      jeruGroup.add(jeruBase, jeruDome);
+      scene.add(jeruGroup);
+      [jeruBase, jeruDome].forEach(mesh => eng.addClickable(mesh, 'terra_cosmo', 0.4));
+
+      const burella = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 2.45, 8),
+        new THREE.MeshBasicMaterial({ color: 0x7cc4e8, transparent: true, opacity: 0.55 })
+      );
+      burella.position.set(0, -1.25, 0);
+      scene.add(burella);
+
+      const infIds = ['inf_antinferno','inf_c1','inf_c2','inf_c3','inf_c4','inf_c5','inf_c6','inf_c7','inf_c8','inf_c9'];
+      infIds.forEach((id, i) => {
+        const g = new THREE.TorusGeometry(Math.max(0.18, 1.48 - i * 0.135), 0.068, 10, 32); g.rotateX(Math.PI / 2);
+        const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: i === 9 ? 0x7cc4e8 : 0xe07a5f, emissive: i === 9 ? 0x7cc4e8 : 0xb53019, emissiveIntensity: 0.42 }));
+        m.position.y = 2.02 - i * 0.215; scene.add(m); eng.addClickable(m, id, 0.42);
+      });
+
+      const purgIds = ['purg_anti','purg_c1','purg_c2','purg_c3','purg_c4','purg_c5','purg_c6','purg_c7','purg_eden'];
+      purgIds.forEach((id, i) => {
+        const r = Math.max(0.28, 1.25 - i * 0.11);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.06, r, 0.25, 24), new THREE.MeshPhongMaterial({ color: i === 8 ? 0x52d19c : 0x459c77, emissive: i === 8 ? 0x52d19c : 0x204a38, emissiveIntensity: i === 8 ? 0.55 : 0.28 }));
+        m.position.y = -2.55 - i * 0.285; scene.add(m); eng.addClickable(m, id, i === 8 ? 0.55 : 0.28);
+      });
+
+      const heavens = [
+        { id: 'para_c1', r: 5.8, color: 0xd9e3f0, pr: 0.28, sp: 0.35, a: 0.4 },
+        { id: 'para_c2', r: 7.0, color: 0xf0d69c, pr: 0.24, sp: 0.30, a: 1.4 },
+        { id: 'para_c3', r: 8.2, color: 0xf2a7b8, pr: 0.30, sp: 0.26, a: 2.3 },
+        { id: 'para_c4', r: 9.4, color: 0xffd56b, pr: 0.44, sp: 0.22, a: 3.1 },
+        { id: 'para_c5', r: 10.6, color: 0xe07a5f, pr: 0.28, sp: 0.19, a: 4.2 },
+        { id: 'para_c6', r: 11.8, color: 0xdfaa5b, pr: 0.42, sp: 0.16, a: 5.1 },
+        { id: 'para_c7', r: 13.0, color: 0xe8d097, pr: 0.34, sp: 0.13, a: 0.9, ring: true },
+        { id: 'para_c8', r: 14.2, color: 0x7cc4e8, pr: 0.26, sp: 0.10, a: 2.7 },
+        { id: 'para_c9', r: 15.4, color: 0xa3d8f4, pr: 0.24, sp: 0.08, a: 4.6 },
+        { id: 'para_empireo', r: 16.8, color: 0xffd97d, pr: 0.32, sp: 0.02, a: 1.1 }
+      ];
+
+      heavens.forEach((h, idx) => {
+        const cutG = new THREE.SphereGeometry(h.r, 32, 20, Math.PI * 0.35, Math.PI * 1.45, 0, Math.PI);
+        const fullG = new THREE.SphereGeometry(h.r, 32, 20);
+        const sh = new THREE.Mesh(cutawayMode ? cutG : fullG, new THREE.MeshPhongMaterial({ color: h.color, emissive: h.color, emissiveIntensity: 0.14, transparent: true, opacity: sphereOpacity * (idx === 9 ? 0.55 : 0.45), side: THREE.DoubleSide, depthWrite: false }));
+        scene.add(sh);
+        cutawayShells.push({ mesh: sh, fullGeo: fullG, cutGeo: cutG, isHeaven: true, isEmpyrean: idx === 9 });
+
+        const og = new THREE.TorusGeometry(h.r, 0.065, 10, 72);
+        og.rotateX(Math.PI / 2);
+        const om = new THREE.Mesh(og, new THREE.MeshPhongMaterial({ color: h.color, emissive: h.color, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 }));
+        scene.add(om); eng.addClickable(om, h.id, 0.55);
+
+        const pg = new THREE.Group();
+        scene.add(pg);
+
+        const pm = new THREE.Mesh(
+          new THREE.SphereGeometry(Math.max(0.28, h.pr * 1.45), 20, 16),
+          new THREE.MeshPhongMaterial({ color: h.color, emissive: h.color, emissiveIntensity: 0.75 })
+        );
+        const angle = idx * 0.72;
+        pm.position.set(Math.cos(angle) * h.r, 0, Math.sin(angle) * h.r);
+        pg.add(pm);
+        eng.addClickable(pm, h.id, 0.75);
+
+        if (h.ring) {
+          const rg = new THREE.TorusGeometry(Math.max(0.45, h.pr * 2.2), 0.045, 8, 32);
+          rg.rotateX(Math.PI / 2.4);
+          pm.add(new THREE.Mesh(rg, new THREE.MeshPhongMaterial({ color: 0xf5dcb0, emissive: 0xdfaa5b, emissiveIntensity: 0.5 })));
+        }
+        eng.animItems.orbits.push({ group: pg, speed: h.sp });
+      });
+    }
+
+    function buildInfernoScene() {
+      const eng = createEngine('inferno-canvas', 'inferno-fallback', 'tooltip-inferno', { theta: 0.65, phi: 0.92, radius: 13.5, look: [0, 0.75, 0] });
+      if (!eng) return;
+      engines.inferno = eng;
+      const { scene } = eng;
+      scene.add(new THREE.AmbientLight(0xd9b8a8, 0.78));
+      const pL = new THREE.PointLight(0xff7b47, 2.0, 24); pL.position.set(0, 4.5, 4); scene.add(pL);
+      const deepIceL = new THREE.PointLight(0x7cc4e8, 1.3, 12); deepIceL.position.set(0, -2.3, 0); scene.add(deepIceL);
+
+      const funnel = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.65, 1.05, 5.5, 36, 1, true),
+        new THREE.MeshPhongMaterial({ color: 0x382321, emissive: 0x1c0b0a, emissiveIntensity: 0.35, side: THREE.DoubleSide, transparent: true, opacity: 0.35, depthWrite: false })
+      );
+      funnel.position.y = 0.75; scene.add(funnel);
+
+      const levels = [
+        { id: 'inf_antinferno', r: 5.5, y: 3.1, color: 0x8f604b }, { id: 'inf_acheronte', r: 5.1, y: 2.65, color: 0x3b4d5e },
+        { id: 'inf_c1', r: 4.7, y: 2.2, color: 0x9c7b56 }, { id: 'inf_c2_minosse', r: 4.45, y: 1.98, color: 0x7d373b },
+        { id: 'inf_c2', r: 4.2, y: 1.75, color: 0x8b6c7a }, { id: 'inf_c3', r: 3.7, y: 1.3, color: 0x695948 },
+        { id: 'inf_c4', r: 3.25, y: 0.85, color: 0x8a7248 }, { id: 'inf_c5', r: 2.8, y: 0.4, color: 0x3e6656 },
+        { id: 'inf_dite', r: 2.55, y: -0.05, color: 0xb83723 }, { id: 'inf_c6', r: 2.3, y: -0.5, color: 0xa83224 },
+        { id: 'inf_c7_1', r: 2.0, y: -0.95, color: 0x9e241b }, { id: 'inf_c7_2', r: 1.78, y: -1.35, color: 0x473b34 },
+        { id: 'inf_c7_3', r: 1.56, y: -1.7, color: 0xc45627 }, { id: 'inf_c8', r: 1.34, y: -2.05, color: 0x736c62 },
+        { id: 'inf_c9_caina', r: 1.18, y: -2.22, color: 0xa3dcf5 }, { id: 'inf_c9_antenora', r: 1.12, y: -2.3, color: 0x92d1ed },
+        { id: 'inf_c9_tolomea', r: 1.07, y: -2.37, color: 0x83c7e6 }, { id: 'inf_c9', r: 1.02, y: -2.44, color: 0x74bddf }
+      ];
+      levels.forEach(lv => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(lv.r, lv.r * 0.95, 0.36, 32), new THREE.MeshPhongMaterial({ color: lv.color, emissive: lv.color, emissiveIntensity: 0.35 }));
+        m.position.y = lv.y; scene.add(m); eng.addClickable(m, lv.id, 0.35);
+
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(lv.r, 0.045, 8, 36),
+          new THREE.MeshPhongMaterial({ color: lv.color, emissive: lv.color, emissiveIntensity: 0.55 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = lv.y + 0.18;
+        scene.add(rim); eng.addClickable(rim, lv.id, 0.55);
+      });
+
+      const diteWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.62, 2.62, 0.42, 32, 1, true),
+        new THREE.MeshPhongMaterial({ color: 0xc93b22, emissive: 0x8f1d0e, emissiveIntensity: 0.55, side: THREE.DoubleSide })
+      );
+      diteWall.position.y = 0.14;
+      scene.add(diteWall); eng.addClickable(diteWall, 'inf_dite', 0.55);
+
+      for (let t = 0; t < 6; t++) {
+        const ang = (t / 6) * Math.PI * 2;
+        const tower = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.2, 0.72, 10),
+          new THREE.MeshPhongMaterial({ color: 0xb83723, emissive: 0xd44b2c, emissiveIntensity: 0.5 })
+        );
+        tower.position.set(Math.cos(ang) * 2.58, 0.25, Math.sin(ang) * 2.58);
+        scene.add(tower); eng.addClickable(tower, 'inf_dite', 0.5);
+      }
+
+      for (let b = 0; b < 6; b++) {
+        const ang = (b / 6) * Math.PI * 2 + 0.25;
+        const bridge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.08, 0.95),
+          new THREE.MeshPhongMaterial({ color: 0x9e9280, emissive: 0x473e32, emissiveIntensity: 0.35 })
+        );
+        bridge.position.set(Math.cos(ang) * 1.15, -1.96, Math.sin(ang) * 1.15);
+        bridge.rotation.y = -ang + Math.PI / 2;
+        scene.add(bridge); eng.addClickable(bridge, 'inf_c8', 0.35);
+      }
+
+      const lucGroup = new THREE.Group();
+      lucGroup.position.set(0, -2.18, 0);
+      const lucTorso = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 0.85, 8),
+        new THREE.MeshPhongMaterial({ color: 0xd44b2c, emissive: 0x8f1d0e, emissiveIntensity: 0.55 })
+      );
+      lucTorso.rotation.x = Math.PI;
+      const lucWingL = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.36, 0.05),
+        new THREE.MeshPhongMaterial({ color: 0x3d2229, emissive: 0x1c0d12, emissiveIntensity: 0.4 })
+      );
+      lucWingL.position.set(-0.42, 0.05, 0);
+      lucWingL.rotation.z = 0.25;
+      const lucWingR = lucWingL.clone();
+      lucWingR.position.set(0.42, 0.05, 0);
+      lucWingR.rotation.z = -0.25;
+      const lucHitbox = new THREE.Mesh(
+        new THREE.SphereGeometry(0.75, 10, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      lucHitbox.userData.isLucifer = true;
+      lucGroup.add(lucTorso, lucWingL, lucWingR, lucHitbox);
+      scene.add(lucGroup);
+      [lucTorso, lucWingL, lucWingR, lucHitbox].forEach(part => eng.addClickable(part, 'inf_c9', 0.55));
+
+      const eGeo = new THREE.BufferGeometry(), ePos = new Float32Array(220 * 3);
+      for (let i = 0; i < 220; i++) { ePos[i*3] = (Math.random()-0.5)*9.5; ePos[i*3+1] = -2.5+Math.random()*6.8; ePos[i*3+2] = (Math.random()-0.5)*9.5; }
+      eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
+      const embers = new THREE.Points(eGeo, new THREE.PointsMaterial({ color: 0xff9d47, size: 0.13, transparent: true, opacity: 0.8 }));
+      scene.add(embers); eng.animItems = { embers };
+    }
+
+    function buildPurgatorioScene() {
+      const eng = createEngine('purgatorio-canvas', 'purgatorio-fallback', 'tooltip-purgatorio', { theta: 0.65, phi: 1.08, radius: 19, look: [0, 3.2, 0] });
+      if (!eng) return;
+      engines.purgatorio = eng;
+      const { scene } = eng;
+      scene.add(new THREE.AmbientLight(0xd4e6f7, 0.78));
+      const pL = new THREE.DirectionalLight(0xfff0cc, 1.25); pL.position.set(12, 18, 10); scene.add(pL);
+
+      const sea = new THREE.Mesh(
+        new THREE.CylinderGeometry(11.5, 11.5, 0.3, 40),
+        new THREE.MeshPhongMaterial({ color: 0x1b4f7a, emissive: 0x0b253d, emissiveIntensity: 0.45 })
+      );
+      sea.position.y = 0.0; scene.add(sea); eng.addClickable(sea, 'purg_overview', 0.3);
+
+      const boatGroup = new THREE.Group();
+      boatGroup.position.set(-7.6, 0.22, 2.2);
+      boatGroup.rotation.y = 0.45;
+      const hull = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 0.24, 0.52),
+        new THREE.MeshPhongMaterial({ color: 0x8c6239, emissive: 0x3b2612, emissiveIntensity: 0.35 })
+      );
+      const sail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.05, 4),
+        new THREE.MeshPhongMaterial({ color: 0xf5efe2, emissive: 0x7a6f58, emissiveIntensity: 0.35 })
+      );
+      sail.position.set(0.05, 0.58, 0);
+      boatGroup.add(hull, sail);
+      scene.add(boatGroup);
+      [hull, sail].forEach(m => eng.addClickable(m, 'purg_anti', 0.35));
+
+      const terraces = [
+        { id: 'purg_anti', rBot: 6.4, rTop: 5.2, y: 0.95, h: 1.6, color: 0x7d7261 },
+        { id: 'purg_c1', rBot: 5.2, rTop: 4.5, y: 2.15, h: 0.85, color: 0x878d99 },
+        { id: 'purg_c2', rBot: 4.5, rTop: 3.85, y: 3.0, h: 0.85, color: 0x67727d },
+        { id: 'purg_c3', rBot: 3.85, rTop: 3.25, y: 3.85, h: 0.85, color: 0x474f59 },
+        { id: 'purg_c4', rBot: 3.25, rTop: 2.7, y: 4.7, h: 0.85, color: 0x5c758a },
+        { id: 'purg_c5', rBot: 2.7, rTop: 2.15, y: 5.55, h: 0.85, color: 0x786d58 },
+        { id: 'purg_c6', rBot: 2.15, rTop: 1.65, y: 6.4, h: 0.85, color: 0x4f8062 },
+        { id: 'purg_c7', rBot: 1.65, rTop: 1.2, y: 7.25, h: 0.85, color: 0xd96b38 },
+        { id: 'purg_eden', rBot: 1.2, rTop: 0.95, y: 8.05, h: 0.78, color: 0x52d19c }
+      ];
+      terraces.forEach(t => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(t.rTop, t.rBot, t.h, 32), new THREE.MeshPhongMaterial({ color: t.color, emissive: t.color, emissiveIntensity: t.id === 'purg_eden' ? 0.55 : 0.28 }));
+        m.position.y = t.y; scene.add(m); eng.addClickable(m, t.id, t.id === 'purg_eden' ? 0.55 : 0.28);
+
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(t.rTop, 0.045, 8, 36),
+          new THREE.MeshPhongMaterial({ color: t.id === 'purg_eden' ? 0x8ef2c6 : 0xc7bea9, emissive: t.id === 'purg_eden' ? 0x52d19c : 0x544d3e, emissiveIntensity: 0.4 })
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = t.y + t.h * 0.5;
+        scene.add(rim); eng.addClickable(rim, t.id, 0.4);
+      });
+
+      const fireRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.42, 0.14, 10, 36),
+        new THREE.MeshPhongMaterial({ color: 0xff6a2b, emissive: 0xd9381e, emissiveIntensity: 0.75 })
+      );
+      fireRing.rotation.x = Math.PI / 2;
+      fireRing.position.y = 7.65;
+      scene.add(fireRing); eng.addClickable(fireRing, 'purg_c7', 0.75);
+
+      const edenTrees = [
+        [0.35, 8.62, 0.28],
+        [-0.38, 8.62, 0.22],
+        [0.05, 8.66, -0.35]
+      ];
+      edenTrees.forEach(([tx, ty, tz]) => {
+        const crown = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.52, 8),
+          new THREE.MeshPhongMaterial({ color: 0x6ce8b2, emissive: 0x39b580, emissiveIntensity: 0.55 })
+        );
+        crown.position.set(tx, ty, tz);
+        scene.add(crown); eng.addClickable(crown, 'purg_eden', 0.55);
+      });
+    }
+
+    function buildParadisoScene() {
+      const eng = createEngine('paradiso-canvas', 'paradiso-fallback', 'tooltip-paradiso', { theta: 0.52, phi: 0.92, radius: 24, look: [0, 1.8, 0] });
+      if (!eng) return;
+      engines.paradiso = eng;
+      const { scene } = eng;
+      eng.animItems = { orbits: [], trinity: null };
+
+      scene.add(new THREE.AmbientLight(0xfff2d6, 0.85));
+      const warmSun = new THREE.PointLight(0xffe099, 2.2, 60);
+      warmSun.position.set(0, 8, 6);
+      scene.add(warmSun);
+
+      const paraEarthGroup = new THREE.Group();
+      scene.add(paraEarthGroup);
+
+      const earthSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(1.55, 32, 24),
+        new THREE.MeshPhongMaterial({
+          color: 0x225c8a,
+          emissive: 0x0e2a42,
+          emissiveIntensity: 0.35
+        })
+      );
+      paraEarthGroup.add(earthSphere);
+      eng.addClickable(earthSphere, 'terra_cosmo', 0.35);
+
+      const landCapNorth = new THREE.Mesh(
+        new THREE.SphereGeometry(1.57, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.42),
+        new THREE.MeshPhongMaterial({
+          color: 0x4c8a56,
+          emissive: 0x1e3b23,
+          emissiveIntensity: 0.25
+        })
+      );
+      paraEarthGroup.add(landCapNorth);
+      eng.addClickable(landCapNorth, 'terra_cosmo', 0.25);
+
+      const spheres = [
+        { id: 'para_c1', r: 3.4, color: 0xd9e3f0, pr: 0.24, sp: 0.35 },
+        { id: 'para_c2', r: 4.5, color: 0xf0d69c, pr: 0.22, sp: 0.30 },
+        { id: 'para_c3', r: 5.6, color: 0xf2a7b8, pr: 0.25, sp: 0.26 },
+        { id: 'para_c4', r: 6.7, color: 0xffd56b, pr: 0.34, sp: 0.22 },
+        { id: 'para_c5', r: 7.8, color: 0xe07a5f, pr: 0.24, sp: 0.19 },
+        { id: 'para_c6', r: 8.9, color: 0xdfaa5b, pr: 0.32, sp: 0.16 },
+        { id: 'para_c7', r: 10.0, color: 0xe8d097, pr: 0.28, sp: 0.13 },
+        { id: 'para_c8', r: 11.1, color: 0x7cc4e8, pr: 0.22, sp: 0.10 },
+        { id: 'para_c9', r: 12.2, color: 0xa3d8f4, pr: 0.20, sp: 0.08 }
+      ];
+
+      spheres.forEach((s, idx) => {
+        const cutG = new THREE.SphereGeometry(s.r, 32, 20, Math.PI * 0.35, Math.PI * 1.45, 0, Math.PI);
+        const fullG = new THREE.SphereGeometry(s.r, 32, 20);
+        const sh = new THREE.Mesh(
+          cutawayMode ? cutG : fullG,
+          new THREE.MeshPhongMaterial({
+            color: s.color,
+            emissive: s.color,
+            emissiveIntensity: 0.14,
+            transparent: true,
+            opacity: sphereOpacity * 0.45,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          })
+        );
+        scene.add(sh);
+        cutawayShells.push({ mesh: sh, fullGeo: fullG, cutGeo: cutG, isHeaven: true, isEmpyrean: false });
+
+        const og = new THREE.TorusGeometry(s.r, 0.04, 10, 64);
+        og.rotateX(Math.PI / 2);
+        const om = new THREE.Mesh(og, new THREE.MeshPhongMaterial({ color: s.color, emissive: s.color, emissiveIntensity: 0.45, transparent: true, opacity: 0.72 }));
+        scene.add(om);
+        eng.addClickable(om, s.id, 0.45);
+
+        const pg = new THREE.Group();
+        scene.add(pg);
+        const pm = new THREE.Mesh(
+          new THREE.SphereGeometry(s.pr, 16, 12),
+          new THREE.MeshPhongMaterial({ color: s.color, emissive: s.color, emissiveIntensity: 0.7 })
+        );
+        const angle = idx * 0.68;
+        pm.position.set(Math.cos(angle) * s.r, 0, Math.sin(angle) * s.r);
+        pg.add(pm);
+        eng.addClickable(pm, s.id, 0.7);
+        eng.animItems.orbits.push({ group: pg, speed: s.sp });
+      });
+
+      const rosaGroup = new THREE.Group();
+      rosaGroup.position.set(0, 6.5, 0);
+      scene.add(rosaGroup);
+
+      [5.4, 4.5, 3.6, 2.7, 1.85, 1.05].forEach((rad, i) => {
+        const petalRing = new THREE.Mesh(
+          new THREE.TorusGeometry(rad, 0.13 + i * 0.015, 12, 56),
+          new THREE.MeshPhongMaterial({ color: 0xfff8e7, emissive: 0xffd97d, emissiveIntensity: 0.45 })
+        );
+        petalRing.rotation.x = Math.PI / 2;
+        petalRing.position.y = i * 0.22;
+        rosaGroup.add(petalRing);
+        eng.addClickable(petalRing, 'para_empireo', 0.45);
+      });
+
+      const trinityGroup = new THREE.Group();
+      trinityGroup.position.set(0, 2.2, 0);
+      rosaGroup.add(trinityGroup);
+      eng.animItems.trinity = trinityGroup;
+
+      [
+        { color: 0x7cc4e8, x: -0.45, y: -0.25 },
+        { color: 0xffd97d, x: 0.45, y: -0.25 },
+        { color: 0xe07a5f, x: 0, y: 0.45 }
+      ].forEach(c => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.85, 0.055, 12, 36),
+          new THREE.MeshPhongMaterial({ color: c.color, emissive: c.color, emissiveIntensity: 0.65 })
+        );
+        ring.position.set(c.x, c.y, 0);
+        trinityGroup.add(ring);
+        eng.addClickable(ring, 'para_empireo', 0.65);
+      });
+    }
+
+    function switchPage(page) {
+      if (!['cosmos', 'inferno', 'purgatorio', 'paradiso'].includes(page)) page = 'cosmos';
+      activePage = page;
+      document.querySelectorAll('.page-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
+      requestAnimationFrame(resizeAll);
+      saveState();
+    }
+
+    function resizeAll() {
+      Object.values(engines).forEach(eng => {
+        if (!eng || !eng.canvas || !eng.canvas.parentElement) return;
+        const w = eng.canvas.parentElement.clientWidth, h = eng.canvas.parentElement.clientHeight;
+        if (w > 10 && h > 10) {
+          eng.camera.aspect = w / h;
+          eng.camera.updateProjectionMatrix();
+          eng.renderer.setSize(w, h, false);
+        }
+      });
+    }
+
+    function zoomActiveCamera(delta) {
+      const eng = engines[activePage];
+      if (eng) eng.cam.tRadius = Math.max(3.5, Math.min(46, eng.cam.tRadius + delta));
+    }
+
+    function setCosmosPreset(preset) {
+      ['cosmos','inferno','purgatorio','paradiso'].forEach(p => {
+        const b = document.getElementById(`preset-${p}`);
+        if (b) b.setAttribute('aria-pressed', p === preset ? 'true' : 'false');
+      });
+      const eng = engines.cosmos; if (!eng) return;
+      const lbl = document.getElementById('hud-focus-label');
+      if (preset === 'cosmos') { eng.cam.tTheta = 0.55; eng.cam.tPhi = 1.12; eng.cam.tRadius = 26; eng.cam.tLook = [0,0,0]; if (lbl) lbl.textContent = 'Vista: Cosmo intero (sfere concentriche)'; }
+      if (preset === 'inferno') { eng.cam.tTheta = 0.35; eng.cam.tPhi = 1.05; eng.cam.tRadius = 7.4; eng.cam.tLook = [0,0.9,0]; if (lbl) lbl.textContent = 'Vista: Terra & Inferno'; }
+      if (preset === 'purgatorio') { eng.cam.tTheta = 0.45; eng.cam.tPhi = 1.75; eng.cam.tRadius = 8.4; eng.cam.tLook = [0,-3.55,0]; if (lbl) lbl.textContent = 'Vista: Purgatorio (Sud)'; }
+      if (preset === 'paradiso') { eng.cam.tTheta = 0.6; eng.cam.tPhi = 1.0; eng.cam.tRadius = 27; eng.cam.tLook = [0,0,0]; if (lbl) lbl.textContent = 'Vista: Cieli del Paradiso'; }
+    }
+
+    function setInfernoPreset(preset) {
+      const eng = engines.inferno; if (!eng) return;
+      if (preset === 'overview') { eng.cam.tTheta = 0.65; eng.cam.tPhi = 0.92; eng.cam.tRadius = 13.5; eng.cam.tLook = [0,0.75,0]; }
+      if (preset === 'top') { eng.cam.tTheta = 0.45; eng.cam.tPhi = 0.82; eng.cam.tRadius = 9.5; eng.cam.tLook = [0,2.3,0]; }
+      if (preset === 'dite') { eng.cam.tTheta = 0.7; eng.cam.tPhi = 0.95; eng.cam.tRadius = 8.5; eng.cam.tLook = [0,-0.4,0]; }
+      if (preset === 'cocito') { eng.cam.tTheta = 0.35; eng.cam.tPhi = 1.05; eng.cam.tRadius = 6.5; eng.cam.tLook = [0,-2.1,0]; }
+    }
+
+    function setPurgatorioPreset(preset) {
+      const eng = engines.purgatorio; if (!eng) return;
+      if (preset === 'overview') { eng.cam.tTheta = 0.65; eng.cam.tPhi = 1.08; eng.cam.tRadius = 19; eng.cam.tLook = [0,3.2,0]; }
+      if (preset === 'shore') { eng.cam.tTheta = -0.9; eng.cam.tPhi = 1.25; eng.cam.tRadius = 12; eng.cam.tLook = [-4,0.8,1.5]; }
+      if (preset === 'terraces') { eng.cam.tTheta = 0.5; eng.cam.tPhi = 1.0; eng.cam.tRadius = 12; eng.cam.tLook = [0,4.2,0]; }
+      if (preset === 'eden') { eng.cam.tTheta = 0.6; eng.cam.tPhi = 0.72; eng.cam.tRadius = 7.5; eng.cam.tLook = [0,8.2,0]; }
+    }
+
+    function setParadisoPreset(preset) {
+      const eng = engines.paradiso; if (!eng) return;
+      if (preset === 'overview') { eng.cam.tTheta = 0.52; eng.cam.tPhi = 0.92; eng.cam.tRadius = 24; eng.cam.tLook = [0,1.8,0]; }
+      if (preset === 'inner')    { eng.cam.tTheta = 0.45; eng.cam.tPhi = 1.08; eng.cam.tRadius = 15; eng.cam.tLook = [0,0,0]; }
+      if (preset === 'empireo')  { eng.cam.tTheta = 0.5;  eng.cam.tPhi = 0.85; eng.cam.tRadius = 16; eng.cam.tLook = [0,6.2,0]; }
+      if (preset === 'rosa')     { eng.cam.tTheta = 0.35; eng.cam.tPhi = 0.48; eng.cam.tRadius = 11.5; eng.cam.tLook = [0,6.8,0]; }
+    }
+
+    function toggleCutaway() {
+      cutawayMode = !cutawayMode;
+      const b = document.getElementById('btn-cutaway');
+      if (b) b.setAttribute('aria-pressed', cutawayMode ? 'true' : 'false');
+      cutawayShells.forEach(item => { item.mesh.geometry = cutawayMode ? item.cutGeo : item.fullGeo; });
+      saveState();
+    }
+
+    function toggleAutoRotate() {
+      autoRotate = !autoRotate;
+      ['btn-autorotate','btn-inf-rotate','btn-purg-rotate','btn-para-rotate'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.setAttribute('aria-pressed', autoRotate ? 'true' : 'false');
+      });
+      saveState();
+    }
+
+    function updateOpacityFromSlider(val) {
+      const pct = Math.max(8, Math.min(70, Number(val) || 22));
+      sphereOpacity = pct / 100;
+      ['opacity-val', 'paradiso-opacity-val'].forEach(id => {
+        const lbl = document.getElementById(id);
+        if (lbl) lbl.textContent = `${pct}%`;
+      });
+      ['opacity-slider', 'paradiso-opacity-slider'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (inp && Number(inp.value) !== pct) inp.value = String(pct);
+      });
+      cutawayShells.forEach(item => {
+        if (item.isHeaven && item.mesh.material) item.mesh.material.opacity = sphereOpacity * (item.isEmpyrean ? 0.55 : 0.45);
+      });
+      saveState();
+    }
+
+    function startJourney() { switchPage('cosmos'); selectZone('terra_cosmo', false); setCosmosPreset('inferno'); }
+    function stepZone(dir) {
+      const cur = ZONE_BY_ID[currentZoneId];
+      if (!cur) return;
+      selectZone(ZONES[Math.max(0, Math.min(ZONES.length - 1, cur.index + dir))].id, false);
+    }
+
+    function selectZone(zoneId, fromCanvas) {
+      const z = ZONE_BY_ID[zoneId];
+      if (!z) return;
+      currentZoneId = zoneId;
+      visitedSet.add(zoneId);
+      if (!fromCanvas && activePage === 'cosmos') setCosmosPreset(z.cameraPreset);
+      renderCard(z);
+      renderIndexes();
+      refreshHighlights();
+      saveState();
+    }
+
+    function renderCard(z) {
+      document.getElementById('card-badge').className = `zone-badge ${z.cantica}`;
+      document.getElementById('card-badge').textContent = z.badge;
+      document.getElementById('card-title').textContent = z.title;
+      document.getElementById('card-coords').textContent = z.coords;
+      document.getElementById('illustration-box').innerHTML = buildIllustrationSVG(z.id);
+      document.getElementById('illustration-caption').textContent = z.caption;
+      document.getElementById('card-summary').textContent = z.summary;
+      document.getElementById('card-rule-box').className = `rule-callout ${z.cantica}`;
+      document.getElementById('card-rule-title').textContent = z.ruleTitle;
+      document.getElementById('card-rule-text').textContent = z.ruleText;
+      document.getElementById('card-characters').innerHTML = z.characters.map(c => `<div class="char-card"><p class="char-name">${c.name}</p><p class="char-role">${c.role}</p><p class="char-desc">${c.desc}</p></div>`).join('');
+      document.getElementById('card-verse').textContent = z.verse;
+      document.getElementById('card-paraphrase').textContent = `Significato semplice: ${z.paraphrase}`;
+      document.getElementById('btn-prev').disabled = z.index === 0;
+      document.getElementById('btn-next').disabled = z.index === ZONES.length - 1;
+      document.getElementById('progress-count').textContent = `${visitedSet.size} / ${ZONES.length}`;
+    }
+
+    function renderGroupHTML(key, title) {
+      const pills = ZONES.filter(z => z.cantica === key).map(z => {
+        const cls = (z.id === currentZoneId ? ' active' : '') + (visitedSet.has(z.id) ? ' visited' : '');
+        return `<button type="button" class="zone-pill${cls}" onclick="selectZone('${z.id}', false)">${z.shortLabel}</button>`;
+      }).join('');
+      return `<div class="cantica-group"><span class="cantica-label ${key}">${title}</span><div class="zone-pills">${pills}</div></div>`;
+    }
+
+    function renderIndexes() {
+      document.getElementById('cosmos-index-container').innerHTML = [
+        renderGroupHTML('terra', 'Centro del Cosmo — Terra'),
+        renderGroupHTML('inferno', 'Emisfero Boreale — Inferno (9 Cerchi)'),
+        renderGroupHTML('purgatorio', 'Emisfero Australe — Purgatorio (7 Cornici + Eden)'),
+        renderGroupHTML('paradiso', 'Sfere Celesti — Paradiso (9 Cieli + Empireo)')
+      ].join('');
+      document.getElementById('inferno-index-container').innerHTML = renderGroupHTML('inferno', 'Livelli della voragine infernale');
+      document.getElementById('purgatorio-index-container').innerHTML = renderGroupHTML('purgatorio', 'Cornici e vette del Purgatorio');
+      document.getElementById('paradiso-index-container').innerHTML = renderGroupHTML('paradiso', 'I 9 Cieli, l\'Empireo e la Candida Rosa');
+    }
+
+    let lastT = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      const eng = engines[activePage];
+      if (!eng) return;
+
+      const c = eng.cam;
+      c.theta += (c.tTheta - c.theta) * 0.09;
+      c.phi += (c.tPhi - c.phi) * 0.09;
+      c.radius += (c.tRadius - c.radius) * 0.09;
+      for (let i = 0; i < 3; i++) c.look[i] += (c.tLook[i] - c.look[i]) * 0.09;
+
+      if (autoRotate && !eng.isDragging) {
+        if (activePage === 'cosmos') {
+          orbitingObjects.forEach(o => { o.group.rotation.y += o.speed * dt; });
+          if (eng.animItems?.orbits) eng.animItems.orbits.forEach(o => { o.group.rotation.y += o.speed * dt; });
+          if (eng.animItems?.cosmosOrbits) eng.animItems.cosmosOrbits.forEach(o => { o.pivot.rotation.y += o.speed * dt; });
+        } else {
+          c.tTheta += 0.12 * dt;
+        }
+      }
+      if (activePage === 'inferno' && eng.animItems?.embers) {
+        const pos = eng.animItems.embers.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let ny = pos.getY(i) + dt * 1.1;
+          if (ny > 4.2) ny = -2.5;
+          pos.setY(i, ny);
+        }
+        pos.needsUpdate = true;
+      }
+
+      if (activePage === 'paradiso' && eng.animItems) {
+        if (autoRotate && !eng.isDragging) {
+          eng.animItems.orbits.forEach(o => { o.group.rotation.y += o.speed * dt; });
+        }
+        if (eng.animItems.trinity) {
+          eng.animItems.trinity.rotation.y += dt * 0.35;
+        }
+      }
+
+      const sp = Math.sin(c.phi);
+      eng.camera.position.set(
+        c.look[0] + c.radius * sp * Math.sin(c.theta),
+        c.look[1] + c.radius * Math.cos(c.phi),
+        c.look[2] + c.radius * sp * Math.cos(c.theta)
+      );
+      eng.camera.lookAt(c.look[0], c.look[1], c.look[2]);
+      eng.renderer.render(eng.scene, eng.camera);
+    }
+
+    window.addEventListener('resize', resizeAll);
+    function initAtlas() {
+      loadState();
+      updateOpacityFromSlider(Math.round(sphereOpacity * 100));
+      renderCard(ZONE_BY_ID[currentZoneId] || ZONES[0]);
+      renderIndexes();
+      switchPage(activePage);
+      try { buildCosmosScene(); } catch (e) {}
+      try { buildInfernoScene(); } catch (e) {}
+      try { buildPurgatorioScene(); } catch (e) {}
+      try { buildParadisoScene(); } catch (e) {}
+      resizeAll();
+      refreshHighlights();
+      requestAnimationFrame(animate);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initAtlas);
+    } else {
+      initAtlas();
+    }
+  </script>
+</body>
+</html>

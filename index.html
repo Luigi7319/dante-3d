@@ -32,12 +32,6 @@
       --paradiso-accent: #dfaa5b;
       --paradiso-tint: rgba(223, 170, 91, 0.15);
 
-      --illo-skin: #e5b895;
-      --illo-beatrice-white: #f3ede0;
-      --illo-beatrice-green: #3c8d6e;
-      --illo-beatrice-crimson: #b53b45;
-      --illo-ice: #8bd3ec;
-
       --positive: #52d19c;
       --focus: #dfaa5b;
 
@@ -442,9 +436,21 @@
       border-radius: var(--rounded-lg);
       overflow: hidden;
     }
-    .illustration-canvas-box { width: 100%; aspect-ratio: 16 / 9; display: block; background: var(--background); }
-    .illustration-canvas-box svg,
+    .illustration-canvas-box { width: 100%; aspect-ratio: 16 / 9; display: block; background: var(--background); position: relative; }
     .illustration-canvas-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .illustration-missing {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+    }
+    .illustration-missing.visible { display: flex; }
     .illustration-caption {
       padding: 0.5rem 0.9rem;
       border-top: var(--hairline);
@@ -795,7 +801,15 @@
         </div>
 
         <figure class="illustration-figure">
-          <div id="illustration-box" class="illustration-canvas-box"></div>
+          <div id="illustration-box" class="illustration-canvas-box">
+            <img id="illustration-img" alt="Illustrazione della tappa">
+            <div id="illustration-missing" class="illustration-missing">
+              <div>
+                <strong>Immagine non trovata nella cartella <code>img/</code></strong><br>
+                <span>Controlla che il file esista come <code>img/<span id="missing-filename"></span></code></span>
+              </div>
+            </div>
+          </div>
           <figcaption id="illustration-caption" class="illustration-caption"></figcaption>
         </figure>
 
@@ -1470,7 +1484,7 @@
 
     function saveState() {
       try {
-        localStorage.setItem('dante_atlas_state_v2', JSON.stringify({
+        localStorage.setItem('dante_atlas_state_v3', JSON.stringify({
           activePage, currentZoneId, visitedZones: Array.from(visitedSet), cutawayMode, autoRotate, sphereOpacity
         }));
       } catch (e) {}
@@ -1478,7 +1492,7 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem('dante_atlas_state_v2');
+        const raw = localStorage.getItem('dante_atlas_state_v3');
         if (!raw) return;
         const s = JSON.parse(raw);
         if (s.activePage && ['cosmos', 'inferno', 'purgatorio', 'paradiso'].includes(s.activePage)) activePage = s.activePage;
@@ -1490,206 +1504,39 @@
       } catch (e) {}
     }
 
-    function svgDante(x, y, scale, pose) {
-      const s = scale || 1;
-      const rightArm = pose === 'pointUp'
-        ? '<path d="M10,-52 C20,-66 28,-80 34,-94 L29,-96 C23,-82 16,-68 6,-56 Z" fill="#a82729" stroke="#3d0c0d" stroke-width="1"/><path d="M32,-95 L34,-101" stroke="var(--illo-skin)" stroke-width="3.2" stroke-linecap="round"/><circle cx="31" cy="-95" r="3" fill="var(--illo-skin)"/>'
-        : pose === 'pray'
-          ? '<path d="M10,-48 C20,-54 25,-62 24,-70 L19,-70 C20,-63 16,-57 7,-52 Z" fill="#a82729" stroke="#3d0c0d" stroke-width="1"/><ellipse cx="22" cy="-71" rx="3.2" ry="4" fill="var(--illo-skin)"/>'
-          : '<path d="M10,-50 C20,-46 28,-40 34,-34 L31,-30 C25,-37 18,-42 8,-46 Z" fill="#a82729" stroke="#3d0c0d" stroke-width="1"/><circle cx="33" cy="-32" r="3" fill="var(--illo-skin)"/>';
-      return `
-        <g transform="translate(${x},${y}) scale(${s})">
-          <path d="M-19,0 C-18,-26 -13,-48 -9,-60 L12,-60 C16,-44 20,-22 19,0 C8,4 -8,4 -19,0 Z" fill="url(#g-dante-robe)" stroke="#3d0c0d" stroke-width="1.2"/>
-          <path d="M-11,-59 C-14,-38 -13,-18 -11,0 M-3,-58 C-2,-36 0,-18 1,2 M6,-58 C9,-38 12,-18 14,1" fill="none" stroke="#4a0f11" stroke-width="1.2" opacity="0.55"/>
-          <path d="M-8,-60 C2,-46 10,-28 14,0" fill="none" stroke="#f2ece1" stroke-width="2" opacity="0.45"/>
-          <path d="M-9,-77 C-12,-66 -9,-54 -2,-50 L8,-54 L3,-78 Z" fill="#8f2426" stroke="#3d0c0d" stroke-width="1"/>
-          <path d="M-4,-78 C5,-79 11,-74 12,-68 L15,-65 L12,-63 C12,-58 7,-54 0,-54 C-5,-55 -6,-62 -5,-68 Z" fill="var(--illo-skin)" stroke="#5c3622" stroke-width="0.9"/>
-          <path d="M4,-69 Q7,-71 10,-69" fill="none" stroke="#3d2318" stroke-width="1.2" stroke-linecap="round"/>
-          <ellipse cx="7" cy="-67" rx="1.6" ry="1" fill="#2b1912"/>
-          <path d="M9,-61 Q11,-60 12,-61" fill="none" stroke="#7a4431" stroke-width="0.9"/>
-          <path d="M-7,-74 C-9,-66 -6,-57 0,-54 C6,-52 11,-57 10,-61 C5,-58 -2,-60 -3,-68 Z" fill="#8f2426"/>
-          <path d="M-5,-73 C-6,-65 -3,-58 2,-56" fill="none" stroke="#f2ece1" stroke-width="1.2" opacity="0.65"/>
-          <path d="M-6,-75 Q3,-84 12,-74" fill="none" stroke="#6fa843" stroke-width="2.2" stroke-linecap="round"/>
-          <g fill="#7ebf4b" stroke="#2d4d16" stroke-width="0.5">
-            <ellipse cx="-2" cy="-77" rx="3.2" ry="1.5" transform="rotate(-25 -2 -77)"/>
-            <ellipse cx="3" cy="-79" rx="3.2" ry="1.5" transform="rotate(-5 3 -79)"/>
-            <ellipse cx="8" cy="-77" rx="3.2" ry="1.5" transform="rotate(20 8 -77)"/>
-          </g>
-          ${rightArm}
-        </g>
-      `;
-    }
+    // Carica ESCLUSIVAMENTE le immagini dalla cartella img/ (provando .png, .jpg, .jpeg, .webp)
+    function loadZoneImage(zoneId, title) {
+      const img = document.getElementById('illustration-img');
+      const missingBox = document.getElementById('illustration-missing');
+      const missingName = document.getElementById('missing-filename');
+      if (!img) return;
 
-    function svgVirgilio(x, y, scale, flip) {
-      const s = scale || 1;
-      const fx = flip ? -s : s;
-      return `
-        <g transform="translate(${x},${y}) scale(${fx},${s})">
-          <path d="M-19,0 C-18,-24 -13,-48 -10,-62 L13,-62 C17,-44 21,-22 20,0 C8,4 -8,4 -19,0 Z" fill="url(#g-virgil-robe)" stroke="#24382f" stroke-width="1.2"/>
-          <path d="M-10,-60 C2,-48 12,-34 16,-12 L10,-8 C4,-28 -4,-44 -14,-54 Z" fill="#c9a255" opacity="0.78" stroke="#6b5220" stroke-width="0.8"/>
-          <path d="M-7,-48 C-6,-28 -4,-14 -3,0 M2,-44 C4,-26 7,-12 9,1" fill="none" stroke="#24382f" stroke-width="1.3" opacity="0.65"/>
-          <path d="M-9,-75 C-11,-66 -9,-58 -3,-54 L3,-56 L-1,-77 Z" fill="#635c52"/>
-          <path d="M-4,-78 C5,-79 11,-74 12,-67 L14,-65 L12,-62 C11,-56 5,-53 -1,-55 C-5,-56 -6,-65 -4,-78 Z" fill="var(--illo-skin)" stroke="#5c3622" stroke-width="0.9"/>
-          <path d="M4,-69 Q7,-71 10,-69" fill="none" stroke="#423b32" stroke-width="1.2" stroke-linecap="round"/>
-          <ellipse cx="7" cy="-67" rx="1.5" ry="0.95" fill="#2b211a"/>
-          <path d="M2,-56 Q7,-52 12,-58 Q11,-55 6,-54 Q1,-54 -1,-58 Z" fill="#7d7468" opacity="0.85"/>
-          <path d="M-6,-75 Q3,-84 12,-74" fill="none" stroke="#8ab852" stroke-width="2.2" stroke-linecap="round"/>
-          <g fill="#99cc5c" stroke="#36521b" stroke-width="0.5">
-            <ellipse cx="-1" cy="-77" rx="3" ry="1.4" transform="rotate(-22 -1 -77)"/>
-            <ellipse cx="4" cy="-79" rx="3" ry="1.4" transform="rotate(-4 4 -79)"/>
-            <ellipse cx="9" cy="-77" rx="3" ry="1.4" transform="rotate(22 9 -77)"/>
-          </g>
-          <path d="M10,-52 C22,-54 32,-60 39,-66 L36,-70 C28,-63 19,-58 9,-57 Z" fill="#5b8271" stroke="#24382f" stroke-width="1"/>
-          <circle cx="38" cy="-68" r="2.8" fill="var(--illo-skin)"/>
-        </g>
-      `;
-    }
+      const extensions = ['png', 'jpg', 'jpeg', 'webp'];
+      let extIndex = 0;
+      const cacheBust = `?v=${Date.now()}`;
 
-    function svgBeatrice(x, y, scale) {
-      const s = scale || 1;
-      return `
-        <g transform="translate(${x},${y}) scale(${s})">
-          <circle cx="0" cy="-68" r="30" fill="url(#g-halo)" opacity="0.72"/>
-          <path d="M-19,0 C-17,-26 -11,-48 -8,-60 L9,-60 C12,-46 18,-24 20,0 C8,4 -8,4 -19,0 Z" fill="var(--illo-beatrice-crimson)" stroke="#5c1720" stroke-width="1.1"/>
-          <path d="M-15,-4 C-16,-28 -11,-48 -9,-59 C-2,-52 4,-30 7,-2 Z" fill="var(--illo-beatrice-green)" stroke="#1e4d3b" stroke-width="0.9" opacity="0.94"/>
-          <path d="M-10,-75 C-22,-62 -24,-40 -16,-22 L-4,-58 C4,-58 10,-64 12,-75 Z" fill="var(--illo-beatrice-white)" opacity="0.92" stroke="#c7bfb0" stroke-width="0.8"/>
-          <path d="M-4,-76 C4,-78 9,-72 10,-66 C10,-59 5,-56 -1,-57 C-5,-58 -6,-69 -4,-76 Z" fill="#f2cfb3" stroke="#8a5c44" stroke-width="0.8"/>
-          <path d="M2,-68 Q5,-70 8,-68" fill="none" stroke="#6b442a" stroke-width="1"/>
-          <ellipse cx="5" cy="-66" rx="1.4" ry="0.9" fill="#3a5e78"/>
-          <path d="M4,-61 Q6,-60 8,-61" fill="none" stroke="#b5595c" stroke-width="1" stroke-linecap="round"/>
-          <path d="M-7,-74 C-10,-66 -6,-57 -1,-55 C-4,-63 -2,-71 4,-74 Z" fill="#d9a441"/>
-          <path d="M-6,-76 Q2,-83 9,-75" fill="none" stroke="#6aa84f" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M8,-52 C18,-64 25,-78 29,-92 L25,-93 C20,-80 13,-67 4,-56 Z" fill="var(--illo-beatrice-crimson)"/>
-          <circle cx="27" cy="-93" r="2.6" fill="#f2cfb3"/>
-        </g>
-      `;
-    }
+      img.alt = title || 'Illustrazione della tappa';
+      if (missingBox) missingBox.classList.remove('visible');
+      if (missingName) missingName.textContent = `${zoneId}.png`;
 
-    function svgSinner(x, y, scale, rot, color, pose) {
-      const s = scale || 1;
-      const r = rot || 0;
-      const fill = color || '#c99878';
-      if (pose === 'flying') {
-        return `<g transform="translate(${x},${y}) rotate(${r}) scale(${s})"><path d="M-32,8 C-18,-4 -4,-10 14,-8 C24,-7 30,-2 28,4 C16,7 2,12 -18,16 C-26,18 -34,13 -32,8 Z" fill="${fill}" opacity="0.88"/><path d="M18,-10 C25,-12 31,-7 29,-1 C26,4 19,4 15,0 Z" fill="${fill}"/><path d="M-30,10 C-42,16 -52,20 -60,22" stroke="${fill}" stroke-width="5" stroke-linecap="round" opacity="0.8"/></g>`;
+      function tryNextExtension() {
+        if (extIndex >= extensions.length) {
+          img.style.display = 'none';
+          if (missingBox) missingBox.classList.add('visible');
+          return;
+        }
+        const ext = extensions[extIndex++];
+        img.style.display = 'block';
+        img.src = `img/${zoneId}.${ext}${cacheBust}`;
       }
-      if (pose === 'prone') {
-        return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-34,0 C-26,-10 -8,-12 10,-9 C24,-7 32,-2 34,4 L-30,4 Z" fill="${fill}" stroke="#201815" stroke-width="1"/><path d="M22,-8 C29,-9 34,-4 33,2 C28,5 22,4 19,0 Z" fill="${fill}"/></g>`;
-      }
-      if (pose === 'bent') {
-        return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-18,0 C-20,-18 -14,-34 4,-38 C16,-40 24,-32 22,-22 C16,-14 6,-12 -4,-12 L-8,0 Z" fill="${fill}" stroke="#241c18" stroke-width="1"/><path d="M18,-33 C25,-34 29,-28 27,-21 C23,-17 17,-18 15,-23 Z" fill="${fill}"/></g>`;
-      }
-      return `<g transform="translate(${x},${y}) rotate(${r}) scale(${s})"><path d="M-10,0 C-12,-20 -8,-38 -5,-48 L8,-48 C11,-34 13,-18 12,0 Z" fill="${fill}" stroke="#261915" stroke-width="1"/><path d="M-3,-60 C4,-62 9,-57 9,-51 C8,-45 3,-43 -3,-44 C-7,-45 -7,-54 -3,-60 Z" fill="${fill}"/><path d="M6,-42 C16,-48 22,-56 26,-62" stroke="${fill}" stroke-width="4" stroke-linecap="round"/></g>`;
-    }
 
-    function svgFlame(x, y, w, h, opacity) {
-      const op = opacity || 0.9;
-      return `<g transform="translate(${x},${y})" opacity="${op}"><path d="M0,0 C-${w*0.55},-${h*0.25} -${w*0.4},-${h*0.72} 0,-${h} C${w*0.22},-${h*0.7} ${w*0.65},-${h*0.35} 0,0 Z" fill="url(#g-fire)"/><path d="M0,0 C-${w*0.28},-${h*0.2} -${w*0.18},-${h*0.52} 0,-${h*0.72} C${w*0.18},-${h*0.48} ${w*0.3},-${h*0.2} 0,0 Z" fill="#ffe18c" opacity="0.85"/></g>`;
-    }
+      img.onload = () => {
+        img.style.display = 'block';
+        if (missingBox) missingBox.classList.remove('visible');
+      };
+      img.onerror = tryNextExtension;
 
-    function svgAngel(x, y, scale) {
-      const s = scale || 1;
-      return `<g transform="translate(${x},${y}) scale(${s})"><circle cx="0" cy="-42" r="34" fill="url(#g-halo)" opacity="0.7"/><path d="M-4,-48 C-34,-86 -54,-78 -48,-46 C-42,-28 -22,-22 -6,-32 Z" fill="#f3ede0" stroke="#c8b896" stroke-width="1"/><path d="M4,-48 C34,-86 54,-78 48,-46 C42,-28 22,-22 6,-32 Z" fill="#f3ede0" stroke="#c8b896" stroke-width="1"/><path d="M-12,0 C-11,-24 -8,-44 -6,-54 L6,-54 C9,-42 12,-22 13,0 Z" fill="#fff6df" stroke="#d4af57" stroke-width="1"/><circle cx="0" cy="-62" r="7" fill="#f4d2b4"/><path d="M-6,-65 Q0,-73 6,-65" fill="none" stroke="#e5b84b" stroke-width="2.5"/></g>`;
-    }
-
-    function svgLightSoul(x, y, r, color) {
-      const c = color || '#ffd97d';
-      return `<g transform="translate(${x},${y})"><circle cx="0" cy="0" r="${r*2.4}" fill="${c}" opacity="0.22"/><circle cx="0" cy="0" r="${r*1.4}" fill="${c}" opacity="0.5"/><circle cx="0" cy="0" r="${r*0.65}" fill="#fffdf5"/></g>`;
-    }
-
-    function svgDefs() {
-      return `
-        <defs>
-          <linearGradient id="g-dante-robe" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#b83234"/><stop offset="100%" stop-color="#5e1315"/></linearGradient>
-          <linearGradient id="g-virgil-robe" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#608675"/><stop offset="100%" stop-color="#2e473c"/></linearGradient>
-          <linearGradient id="g-fire" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#d6381c"/><stop offset="55%" stop-color="#f27a24"/><stop offset="100%" stop-color="#ffd56b"/></linearGradient>
-          <radialGradient id="g-halo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe79e" stop-opacity="0.95"/><stop offset="60%" stop-color="#dfaa5b" stop-opacity="0.35"/><stop offset="100%" stop-color="#dfaa5b" stop-opacity="0"/></radialGradient>
-          <linearGradient id="g-sky-hell" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#14090c"/><stop offset="65%" stop-color="#2e1214"/><stop offset="100%" stop-color="#571f17"/></linearGradient>
-          <linearGradient id="g-sky-purg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#102138"/><stop offset="55%" stop-color="#23496b"/><stop offset="100%" stop-color="#d99666"/></linearGradient>
-          <linearGradient id="g-sky-para" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0a1633"/><stop offset="60%" stop-color="#1a3466"/><stop offset="100%" stop-color="#594a29"/></linearGradient>
-          <linearGradient id="g-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1d5278"/><stop offset="100%" stop-color="#0b1f33"/></linearGradient>
-          <linearGradient id="g-rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4e586e"/><stop offset="100%" stop-color="#1c222e"/></linearGradient>
-        </defs>
-      `;
-    }
-
-    function buildFallbackSVG(zoneId) {
-      let scene = '';
-      switch (zoneId) {
-        case 'inf_antinferno':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,260 L640,250 L640,360 L0,360 Z" fill="#2a1d1c"/><line x1="210" y1="100" x2="210" y2="215" stroke="#75685a" stroke-width="3"/><path d="M210,104 L280,118 L210,138 Z" fill="#9ea3ad"/>${svgSinner(110,255,0.8,15,'#b5896b','')}${svgSinner(155,258,0.78,18,'#a67b5e','')}${svgSinner(205,252,0.8,16,'#c29678','')}${svgVirgilio(430,322,0.96,true)}${svgDante(485,324,0.96,'')}`;
-          break;
-        case 'inf_acheronte':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,255 Q320,240 640,255 L640,360 L0,360 Z" fill="#0b151e"/><path d="M310,275 C355,305 510,305 560,270 L530,258 L340,260 Z" fill="#3d271a" stroke="#1c0f08" stroke-width="2"/><g transform="translate(465,265)"><path d="M-16,0 C-17,-30 -10,-54 0,-60 C11,-54 17,-30 16,0 Z" fill="#4f3b36"/><path d="M-11,-58 C-14,-76 12,-79 12,-58 C12,-46 -10,-46 -11,-58 Z" fill="#d9d0c7"/><circle cx="-3.5" cy="-65" r="2" fill="#ffe27a"/><circle cx="4.5" cy="-65" r="2" fill="#ffe27a"/><line x1="-22" y1="-25" x2="48" y2="30" stroke="#80532c" stroke-width="5.5" stroke-linecap="round"/></g>${svgSinner(390,260,0.75,-6,'#b3886a','')}${svgDante(85,322,0.96,'')}${svgVirgilio(145,320,0.96,false)}`;
-          break;
-        case 'inf_c1':
-          scene = `<rect width="640" height="360" fill="#12141a"/><ellipse cx="380" cy="230" rx="250" ry="180" fill="url(#g-halo)" opacity="0.55"/><path d="M270,250 L270,120 L570,120 L570,250 Z" fill="#3a404d" stroke="#1e222b" stroke-width="2"/><path d="M0,265 Q320,245 640,270 L640,360 L0,360 Z" fill="#2c4a35"/>${svgSinner(355,285,0.9,0,'#8c7a6b','')}${svgSinner(420,285,0.88,0,'#6b7a8c','')}${svgSinner(485,288,0.88,0,'#85685d','')}${svgVirgilio(220,316,1.0,false)}${svgDante(150,318,1.0,'')}`;
-          break;
-        case 'inf_c2_minosse':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><g transform="translate(390,320)"><path d="M-55,0 C-62,-50 -42,-95 0,-100 C42,-105 58,-60 48,0 Z" fill="#4f292b"/><path d="M-16,-100 C-20,-130 24,-132 20,-100 C16,-80 -12,-80 -16,-100 Z" fill="#703538"/><circle cx="-5" cy="-112" r="2.2" fill="#ffe27a"/><circle cx="8" cy="-112" r="2.2" fill="#ffe27a"/><path d="M-50,-22 Q0,-4 48,-26 M-54,-44 Q0,-26 50,-48" stroke="#9e4d52" stroke-width="8.5" fill="none" stroke-linecap="round"/></g><path d="M0,320 L640,320 L640,360 L0,360 Z" fill="#1c0d10"/>${svgVirgilio(190,328,0.98,false)}${svgDante(120,330,0.98,'')}`;
-          break;
-        case 'inf_c2':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M-20,90 C140,40 310,130 520,65 C590,45 640,70 660,90" stroke="#7a8ca6" stroke-width="4" fill="none" opacity="0.45"/><path d="M40,170 C180,115 340,210 580,130" stroke="#9fb1c9" stroke-width="3" fill="none" opacity="0.38"/>${svgSinner(420,145,1.15,-18,'#d9a487','flying')}${svgSinner(442,162,1.12,-14,'#c2846a','flying')}<path d="M0,330 L640,330 L640,360 L0,360 Z" fill="#1c0d10"/>${svgVirgilio(170,332,0.98,false)}${svgDante(235,332,0.98,'pointUp')}`;
-          break;
-        case 'inf_c3':
-          scene = `<rect width="640" height="360" fill="#12161f"/><g stroke="#7cc4e8" stroke-width="1.5" opacity="0.45"><line x1="60" y1="10" x2="40" y2="250"/><line x1="180" y1="20" x2="160" y2="260"/><line x1="340" y1="5" x2="320" y2="245"/><line x1="480" y1="15" x2="460" y2="255"/></g><path d="M0,270 Q320,255 640,275 L640,360 L0,360 Z" fill="#2d241c"/><g transform="translate(450,285)"><path d="M-58,0 C-58,-48 -26,-72 28,-66 C64,-62 78,-30 70,0 Z" fill="#332420"/><circle cx="-48" cy="-58" r="19" fill="#47322c"/><circle cx="-14" cy="-78" r="22" fill="#4d3630"/><circle cx="20" cy="-62" r="19" fill="#47322c"/></g>${svgSinner(290,305,0.95,0,'#b38a6d','prone')}${svgVirgilio(150,326,0.98,false)}${svgDante(85,328,0.98,'')}`;
-          break;
-        case 'inf_c4':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,280 Q320,265 640,280 L640,360 L0,360 Z" fill="#291d1d"/><path d="M235,282 C225,215 270,185 312,210 C328,235 320,278 295,285 Z" fill="url(#g-rock)" stroke="#111" stroke-width="2"/><path d="M405,282 C415,215 370,185 328,210 C312,235 320,278 345,285 Z" fill="url(#g-rock)" stroke="#111" stroke-width="2"/>${svgSinner(205,290,1.0,0,'#c29172','bent')}${svgSinner(435,290,-1.0,0,'#b58365','bent')}${svgDante(68,330,0.92,'')}${svgVirgilio(125,328,0.92,false)}`;
-          break;
-        case 'inf_c5':
-        case 'inf_dite':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M420,225 L420,105 L460,105 L460,225 M505,225 L505,80 L550,80 L550,225" fill="#70231c" stroke="#f26430" stroke-width="2"/>${svgFlame(440,108,34,48,0.8)}${svgFlame(528,84,38,55,0.85)}<path d="M0,230 L640,220 L640,360 L0,360 Z" fill="#29241b"/><path d="M100,278 C155,315 315,315 365,276 L335,264 L130,264 Z" fill="#3a271c" stroke="#140c07" stroke-width="2"/>${svgVirgilio(205,272,0.85,false)}${svgDante(262,272,0.85,'')}${zoneId==='inf_dite'?svgAngel(365,205,0.82):svgSinner(405,295,0.95,-10,'#807058','')}`;
-          break;
-        case 'inf_c6':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,280 L640,280 L640,360 L0,360 Z" fill="#211314"/>${svgFlame(130,270,60,95,0.85)}<rect x="70" y="255" width="120" height="58" fill="#494d59" stroke="#181a20" stroke-width="2"/>${svgFlame(470,265,95,130,0.85)}<rect x="380" y="242" width="170" height="72" fill="#4f5461" stroke="#181a20" stroke-width="2"/><g transform="translate(465,242)"><path d="M-20,0 C-22,-32 -16,-56 0,-60 C16,-56 22,-32 20,0 Z" fill="#6b2e2e" stroke="#290c0c" stroke-width="1.5"/><path d="M-8,-78 C2,-80 10,-74 10,-65 C10,-57 3,-54 -6,-56 Z" fill="var(--illo-skin)"/></g>${svgVirgilio(225,326,0.98,false)}${svgDante(290,328,0.98,'')}`;
-          break;
-        case 'inf_c7_1':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,270 Q320,255 640,270 L640,360 L0,360 Z" fill="#8f2119"/><g transform="translate(380,270)"><ellipse cx="0" cy="-16" rx="38" ry="18" fill="#6b442d"/><path d="M12,-28 L14,-64 L30,-64 L32,-28 Z" fill="#d4a37d"/><circle cx="22" cy="-72" r="10" fill="#d4a37d"/><path d="M26,-55 C48,-50 52,-36 30,-30" stroke="#c9a255" stroke-width="2.5" fill="none"/></g>${svgVirgilio(155,318,0.95,false)}${svgDante(215,318,0.95,'')}`;
-          break;
-        case 'inf_c7_2':
-          scene = `<rect width="640" height="360" fill="#171214"/><path d="M0,280 L640,280 L640,360 L0,360 Z" fill="#291d1c"/><path d="M445,290 C440,225 425,180 415,115 M445,215 C475,185 505,165 520,125 M435,190 C395,165 370,150 355,110" stroke="#473026" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M500,132 C485,110 510,90 535,108 C545,118 535,134 518,134 Z" fill="#3a282e"/>${svgVirgilio(155,322,0.96,false)}${svgDante(220,322,0.96,'pointUp')}`;
-          break;
-        case 'inf_c7_3':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,260 L640,255 L640,360 L0,360 Z" fill="#593524"/>${svgFlame(280,110,18,28,0.85)}${svgFlame(410,165,20,30,0.85)}${svgFlame(520,95,18,26,0.85)}${svgFlame(570,220,20,32,0.85)}${svgSinner(420,305,0.95,0,'#b58667','prone')}${svgVirgilio(150,322,0.95,false)}${svgDante(215,322,0.95,'')}`;
-          break;
-        case 'inf_c8':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-hell)"/><path d="M0,250 Q320,210 640,250 L640,360 L0,360 Z" fill="#2d3038"/><path d="M140,260 Q320,145 500,260 L470,270 Q320,175 170,270 Z" fill="url(#g-rock)" stroke="#111" stroke-width="2"/><g transform="translate(465,305)"><path d="M0,0 C-38,-35 -28,-95 -12,-125 C-2,-95 4,-75 8,-95 C22,-130 34,-115 24,-65 C35,-30 15,-10 0,0 Z" fill="url(#g-fire)"/></g>${svgVirgilio(270,198,0.85,false)}${svgDante(320,196,0.85,'pointUp')}`;
-          break;
-        case 'inf_c9_caina':
-        case 'inf_c9_antenora':
-        case 'inf_c9_tolomea':
-          scene = `<rect width="640" height="360" fill="#08121f"/><path d="M0,245 L640,245 L640,360 L0,360 Z" fill="url(#g-sea)"/><path d="M0,245 L640,245 L640,268 L0,268 Z" fill="var(--illo-ice)" opacity="0.6"/><circle cx="340" cy="272" r="14" fill="#a89eb0"/><circle cx="372" cy="274" r="14" fill="#8c8394"/><circle cx="430" cy="295" r="12" fill="#9ea6b8"/>${svgVirgilio(150,258,0.92,false)}${svgDante(95,258,0.92,'')}`;
-          break;
-        case 'inf_c9':
-          scene = `<rect width="640" height="360" fill="#08121f"/><path d="M0,245 L640,245 L640,360 L0,360 Z" fill="url(#g-sea)"/><path d="M0,245 L640,245 L640,265 L0,265 Z" fill="var(--illo-ice)" opacity="0.55"/><g transform="translate(410,255)"><path d="M-28,-95 C-95,-165 -148,-120 -132,-42 C-98,-68 -55,-52 -28,-65 Z" fill="#2a1a24"/><path d="M28,-95 C95,-165 148,-120 132,-42 C98,-68 55,-52 28,-65 Z" fill="#2a1a24"/><path d="M-44,0 C-48,-66 -36,-112 0,-116 C36,-112 48,-66 44,0 Z" fill="#3b262c"/><circle cx="-20" cy="-126" r="14.5" fill="#d9b452"/><circle cx="20" cy="-126" r="14.5" fill="#211c21"/><circle cx="0" cy="-132" r="17.5" fill="#a82828"/></g>${svgVirgilio(105,255,0.88,false)}${svgDante(62,256,0.88,'')}`;
-          break;
-        case 'purg_overview':
-        case 'purg_anti':
-          scene = `<rect width="640" height="360" fill="url(#g-sky-purg)"/>${svgLightSoul(130,62,5,'#ffe79e')}${svgLightSoul(170,92,4,'#ffe79e')}${svgLightSoul(115,110,4,'#ffe79e')}${svgLightSoul(150,140,4,'#ffe79e')}<path d="M0,265 Q320,255 640,265 L640,360 L0,360 Z" fill="url(#g-sea)"/><path d="M170,275 L245,215 L290,155 L340,68 L410,68 L460,155 L505,215 L580,275 Z" fill="url(#g-rock)" stroke="#232c3b" stroke-width="1.5"/><path d="M335,68 Q375,46 415,68 Z" fill="#468c64"/>${svgAngel(105,278,0.65)}<path d="M60,285 Q105,305 150,285 Z" fill="#dfd5c5"/>`;
-          break;
-        case 'purg_eden':
-          scene = `<rect width="640" height="360" fill="#204a42"/><circle cx="450" cy="105" r="140" fill="url(#g-halo)" opacity="0.6"/><path d="M0,255 L640,245 L640,360 L0,360 Z" fill="#2d6346"/><path d="M0,295 Q320,275 640,305 L640,340 Q320,310 0,335 Z" fill="#63b5d6" opacity="0.85"/>${svgBeatrice(450,285,1.08)}${svgDante(155,328,1.0,'pray')}`;
-          break;
-        case 'para_empireo':
-          scene = `<rect width="640" height="360" fill="#211608"/><circle cx="380" cy="155" r="220" fill="url(#g-halo)" opacity="0.75"/><g transform="translate(390,190)" opacity="0.85"><ellipse cx="0" cy="30" rx="185" ry="95" fill="#fff7e2" opacity="0.22" stroke="#ffd97d" stroke-width="1.5"/><ellipse cx="0" cy="15" rx="145" ry="72" fill="#fff7e2" opacity="0.25" stroke="#ffd97d" stroke-width="1.5"/><ellipse cx="0" cy="0" rx="102" ry="48" fill="#fff7e2" opacity="0.3" stroke="#ffffff" stroke-width="1.5"/></g><g transform="translate(390,78)"><circle cx="-18" cy="12" r="32" fill="none" stroke="#7cc4e8" stroke-width="4.5"/><circle cx="18" cy="12" r="32" fill="none" stroke="#ffd97d" stroke-width="4.5"/><circle cx="0" cy="-16" r="32" fill="none" stroke="#e07a5f" stroke-width="4.5"/></g>${svgDante(120,322,0.98,'pray')}`;
-          break;
-        default:
-          if (zoneId && zoneId.startsWith('purg_')) {
-            scene = `<rect width="640" height="360" fill="url(#g-sky-purg)"/><path d="M0,275 L640,260 L640,360 L0,360 Z" fill="#525c6b"/>${zoneId==='purg_c7'?svgFlame(410,285,120,210,0.9)+svgFlame(490,285,110,190,0.85):''}${svgVirgilio(175,322,0.98,false)}${svgDante(245,324,0.98,'')}`;
-          } else if (zoneId && zoneId.startsWith('para_')) {
-            scene = `<rect width="640" height="360" fill="url(#g-sky-para)"/><circle cx="420" cy="175" r="125" fill="none" stroke="#ffd97d" stroke-width="2" opacity="0.6"/><circle cx="420" cy="175" r="85" fill="none" stroke="#7cc4e8" stroke-width="2" opacity="0.65"/>${svgLightSoul(420,175,16,'#ffd97d')}${svgLightSoul(340,120,9,'#ffffff')}${svgLightSoul(505,130,9,'#ffe79e')}${svgBeatrice(175,318,1.0)}${svgDante(110,322,1.0,'pointUp')}`;
-          } else {
-            scene = `<rect width="640" height="360" fill="url(#g-sky-purg)"/><path d="M350,360 C410,230 500,145 640,130 L640,360 Z" fill="#2e4a3d"/><circle cx="565" cy="95" r="56" fill="url(#g-halo)"/><circle cx="565" cy="95" r="22" fill="#ffd97d"/><path d="M0,315 Q320,285 640,320 L640,360 L0,360 Z" fill="#17221d"/>${svgVirgilio(175,326,1.05,false)}${svgDante(245,330,1.05,'pointUp')}`;
-          }
-          break;
-      }
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" aria-hidden="true">${svgDefs()}${scene}</svg>`;
-    }
-
-    function buildIllustrationMarkup(zoneId, title) {
-      const safeTitle = (title || 'Illustrazione del Cosmo di Dante').replace(/"/g, '&quot;');
-      const fallbackEncoded = encodeURIComponent(buildFallbackSVG(zoneId));
-      return `<img src="img/${zoneId}.png" alt="${safeTitle}" loading="lazy" onerror="this.onerror=null; this.src='data:image/svg+xml;charset=utf-8,${fallbackEncoded}';">`;
+      tryNextExtension();
     }
 
     const engines = { cosmos: null, inferno: null, purgatorio: null, paradiso: null };
@@ -1973,16 +1820,16 @@
       });
 
       const heavens = [
-        { id: 'para_c1', r: 5.8, color: 0xd9e3f0, pr: 0.28, sp: 0.35, a: 0.4 },
-        { id: 'para_c2', r: 7.0, color: 0xf0d69c, pr: 0.24, sp: 0.30, a: 1.4 },
-        { id: 'para_c3', r: 8.2, color: 0xf2a7b8, pr: 0.30, sp: 0.26, a: 2.3 },
-        { id: 'para_c4', r: 9.4, color: 0xffd56b, pr: 0.44, sp: 0.22, a: 3.1 },
-        { id: 'para_c5', r: 10.6, color: 0xe07a5f, pr: 0.28, sp: 0.19, a: 4.2 },
-        { id: 'para_c6', r: 11.8, color: 0xdfaa5b, pr: 0.42, sp: 0.16, a: 5.1 },
-        { id: 'para_c7', r: 13.0, color: 0xe8d097, pr: 0.34, sp: 0.13, a: 0.9, ring: true },
-        { id: 'para_c8', r: 14.2, color: 0x7cc4e8, pr: 0.26, sp: 0.10, a: 2.7 },
-        { id: 'para_c9', r: 15.4, color: 0xa3d8f4, pr: 0.24, sp: 0.08, a: 4.6 },
-        { id: 'para_empireo', r: 16.8, color: 0xffd97d, pr: 0.32, sp: 0.02, a: 1.1 }
+        { id: 'para_c1', r: 5.8, color: 0xd9e3f0, pr: 0.28, sp: 0.35 },
+        { id: 'para_c2', r: 7.0, color: 0xf0d69c, pr: 0.24, sp: 0.30 },
+        { id: 'para_c3', r: 8.2, color: 0xf2a7b8, pr: 0.30, sp: 0.26 },
+        { id: 'para_c4', r: 9.4, color: 0xffd56b, pr: 0.44, sp: 0.22 },
+        { id: 'para_c5', r: 10.6, color: 0xe07a5f, pr: 0.28, sp: 0.19 },
+        { id: 'para_c6', r: 11.8, color: 0xdfaa5b, pr: 0.42, sp: 0.16 },
+        { id: 'para_c7', r: 13.0, color: 0xe8d097, pr: 0.34, sp: 0.13, ring: true },
+        { id: 'para_c8', r: 14.2, color: 0x7cc4e8, pr: 0.26, sp: 0.10 },
+        { id: 'para_c9', r: 15.4, color: 0xa3d8f4, pr: 0.24, sp: 0.08 },
+        { id: 'para_empireo', r: 16.8, color: 0xffd97d, pr: 0.32, sp: 0.02 }
       ];
 
       heavens.forEach((h, idx) => {
@@ -2192,6 +2039,8 @@
         crown.position.set(tx, ty, tz);
         scene.add(crown); eng.addClickable(crown, 'purg_eden', 0.55);
       });
+
+      eng.animItems = { boatGroup, fireRing, baseBoatY: boatGroup.position.y };
     }
 
     function buildParadisoScene() {
@@ -2436,7 +2285,7 @@
       document.getElementById('card-badge').textContent = z.badge;
       document.getElementById('card-title').textContent = z.title;
       document.getElementById('card-coords').textContent = z.coords;
-      document.getElementById('illustration-box').innerHTML = buildIllustrationMarkup(z.id, z.title);
+      loadZoneImage(z.id, z.title);
       document.getElementById('illustration-caption').textContent = z.caption;
       document.getElementById('card-summary').textContent = z.summary;
       document.getElementById('card-rule-box').className = `rule-callout ${z.cantica}`;
@@ -2502,6 +2351,17 @@
           pos.setY(i, ny);
         }
         pos.needsUpdate = true;
+      }
+
+      if (activePage === 'purgatorio' && eng.animItems) {
+        if (eng.animItems.boatGroup) {
+          eng.animItems.boatGroup.position.y = eng.animItems.baseBoatY + Math.sin(now * 0.0025) * 0.045;
+          eng.animItems.boatGroup.rotation.z = Math.sin(now * 0.002) * 0.04;
+        }
+        if (eng.animItems.fireRing) {
+          const pulse = 1 + Math.sin(now * 0.006) * 0.05;
+          eng.animItems.fireRing.scale.set(pulse, pulse, 1);
+        }
       }
 
       if (activePage === 'paradiso' && eng.animItems) {
